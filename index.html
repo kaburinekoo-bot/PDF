@@ -40,14 +40,25 @@ header{position:sticky;top:0;z-index:5;background:var(--bar);border-bottom:1px s
 .tb svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tb b{font-weight:400}
 @media(max-width:480px){#bar{gap:1px}.tb{width:39px;min-width:39px}}
-header.mini{position:fixed;top:50%;left:4px;transform:translateY(-50%);padding:2px;border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 10px #0003}
-.mini #bar{flex-direction:column;flex-wrap:nowrap;gap:0;width:auto;max-height:96vh;overflow-y:auto}
-.mini :is(#menubtn,.gap,#msg,#menu,#panel,#rpanel,#xpanel){display:none!important}
+.tb#grip{display:none}
+header.mini{position:fixed;z-index:8;padding:2px;border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 10px #0003}
+.mini #bar{flex-wrap:nowrap;gap:0;width:auto;max-width:calc(100vw - 14px);max-height:calc(100vh - 14px);overflow:auto}
+.mini:is([data-side=left],[data-side=right]) #bar{flex-direction:column}
+.mini .tb#grip{display:flex;touch-action:none;cursor:grab;color:var(--sub)}
+.mini :is(.gap,#msg){display:none!important}
 .mini #optrow{display:none}
-.mini.showopt #optrow{display:flex;position:absolute;left:calc(100% + 6px);top:0;width:max-content;max-width:min(340px,calc(100vw - 70px));background:var(--bar);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 2px 10px #0003}
-body.mini main{padding-left:58px}
+.mini.showopt #optrow{display:flex}
+.mini :is(#optrow,#menu,#panel,#rpanel,#xpanel){position:fixed;width:min(440px,calc(100vw - 76px));max-height:calc(100vh - 90px);overflow:auto;background:var(--bar);border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 2px 10px #0003}
+.mini[data-side=left] :is(#optrow,#menu,#panel,#rpanel,#xpanel){left:60px;top:8px}
+.mini[data-side=right] :is(#optrow,#menu,#panel,#rpanel,#xpanel){right:60px;top:8px}
+.mini[data-side=top] :is(#optrow,#menu,#panel,#rpanel,#xpanel){left:8px;top:60px;max-height:calc(100vh - 70px)}
+.mini[data-side=bottom] :is(#optrow,#menu,#panel,#rpanel,#xpanel){left:8px;bottom:60px;max-height:calc(100vh - 70px)}
+body.mini[data-side=left] main{padding-left:58px}
+body.mini[data-side=right] main{padding-right:58px}
+body.mini[data-side=top] main{padding-top:58px}
+body.mini[data-side=bottom] main{padding-bottom:58px}
 .mini #save{display:flex!important}
-body.full main{padding:0;min-height:0}
+body.full main{padding:0!important;min-height:0}
 body.full #pages.book .spread{height:var(--h);align-items:center}
 body.full #pages.book .page{margin-top:0;margin-bottom:0}
 body.full header.mini{opacity:.92}
@@ -57,20 +68,34 @@ input[type=color]{width:36px;height:32px;padding:2px;background:var(--bar);borde
 .sw[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:1px}
 #msg{width:100%;color:var(--sub);font-size:12px}
 #msg:empty{display:none}
-#panel{width:100%;max-height:45vh;overflow:auto;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px}
-#names{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-width:360px}
+#panel{width:100%;max-height:45vh;overflow:auto;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding:8px 5px 4px}
+#names{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-width:420px}
 #xpanel{width:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:8px}
-.rc{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0}
-.rc b{min-width:5em;padding:0 6px;border-radius:4px;color:#111}
+.rc{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%}
 .rc button{width:28px;height:28px;border-radius:50%;padding:0;border:2px solid var(--line)}
 .rc button[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:1px}
+#rolecolors{display:flex;flex-wrap:wrap;gap:6px}
+#rolecolors:empty{display:none}
+#rolecolors .role{color:#111;font-size:13px;padding:4px 10px;border-color:transparent}
+#rolecolors .role[aria-expanded=true]{outline:2px solid var(--ac)}
+#candbar,.acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#candbar[hidden]{display:none}
+#candbar select,#candbar button{font-size:12px;padding:3px 8px}
+.acts label{font-size:12px}
 #rpanel{width:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:8px}
 #rpage{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 6px;width:5em;margin-right:4px}
+.ask{position:fixed;inset:0;z-index:30;background:#0007;display:flex;align-items:center;justify-content:center}
+.ask>div{background:var(--bar);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:10px;width:min(340px,90vw);text-align:center}
+.ask p{margin:0;overflow-wrap:anywhere}
+.ask input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+.ask button{min-height:44px}
+.ask .danger{color:#c62828}
 </style>
 <header>
   <input id="file" type="file" accept="application/pdf,.pdf" multiple hidden>
   <div id="tabs" class="tabs" hidden></div>
   <div id="bar">
+    <button class="tb" id="grip" aria-label="ツールバーを動かす"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" style="stroke-width:3.5"/></svg><span>移す</span></button>
     <button class="tb" data-tool="move" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12V5a1.5 1.5 0 013 0v6V4a1.5 1.5 0 013 0v7V6a1.5 1.5 0 013 0v8c0 4-2.500 7-6 7s-4.500-2-7-7c-.8-1.600 1-2.600 2-1.500z"/></svg><span>移動</span></button>
     <button class="tb" data-tool="text" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg><span>文字</span></button>
     <button class="tb" data-tool="pen" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/></svg><span>ペン</span></button>
@@ -92,6 +117,7 @@ input[type=color]{width:36px;height:32px;padding:2px;background:var(--bar);borde
   </div>
   <div id="menu" hidden>
     <button id="open">PDFを開く</button>
+    <button id="saveas" disabled>別名で保存</button>
   <select id="view" aria-label="表示方法"><option value="scroll">縦スクロール</option><option value="rtl">右綴じ（右→左）</option><option value="ltr">左綴じ（左→右）</option></select>
   <label id="coverbox" hidden><input type="checkbox" id="cover" checked> 1ページ目は単独</label>
     <button id="zout" aria-label="縮小">－</button>
@@ -102,13 +128,15 @@ input[type=color]{width:36px;height:32px;padding:2px;background:var(--bar);borde
   </div>
   <div id="msg" role="status"></div>
   <div id="panel" hidden>
-    <label for="names">探す役名（複数あるときは1行に1つ）</label>
-    <textarea id="names" rows="3" placeholder="例：太郎"></textarea>
-    <div class="hint">台本から見つけた候補（押すと追加・解除）</div>
-    <div id="cands"></div>
+    <input type="text" id="names" aria-label="探す役名（複数は「、」で区切る）" placeholder="役名（複数は「、」で区切る）">
     <div id="rolecolors"></div>
-    <label><input type="checkbox" id="anywhere"> セリフやト書きの中に出てくる役名にも付ける</label>
-    <div><button id="mark" class="primary">マーカーをつける</button> <button id="unmark">自動マーカーを消す</button></div>
+    <div id="candbar" hidden>
+      <span class="hint">候補</span>
+      <select id="candsort" aria-label="候補の並び順"><option value="count">出番の多い順</option><option value="first">登場順</option></select>
+      <button id="candmore" hidden></button>
+    </div>
+    <div id="cands"></div>
+    <div class="acts"><button id="mark" class="primary">マーカーをつける</button><button id="unmark">消す</button><label><input type="checkbox" id="anywhere"> セリフ中の名前にも</label></div>
     <div id="result" role="status"></div>
   </div>
   <div id="rpanel" hidden>
@@ -144,7 +172,8 @@ main{padding:16px;overflow-x:auto;min-height:70vh}
 <style>
 .hint{font-size:12px;color:var(--sub)}
 #cands{display:flex;flex-wrap:wrap;gap:4px}
-#cands button{font-size:13px;padding:2px 10px}
+#cands button{font-size:13px;padding:4px 10px;border-radius:999px}
+#cands small{margin-left:5px;font-size:10px;opacity:.6}
 #pager{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column}
 #ptop{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:8px;background:var(--bar);border-bottom:1px solid var(--line)}
 #ptop input,#findbar{font:inherit;font-size:16px}
@@ -210,6 +239,7 @@ renderSwatches();
 
 function setTool(t){commit();const again=tool===t;tool=t;const hd=document.querySelector('header');
   hd.classList.toggle('showopt',hd.classList.contains('mini')&&again&&!hd.classList.contains('showopt')&&t!=='move');
+  if(hd.classList.contains('showopt')){setMenu(false);closePanels()}
   $('optrow').hidden=t==='move'||(t==='erase'&&!hasTouch);
   $('colors').hidden=$('size').hidden=t==='erase';document.querySelector('.mix').hidden=t==='erase';$('pentype').hidden=t!=='pen';$('penbox').hidden=!(hasTouch&&['pen','marker','erase'].includes(t));document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t));pages.forEach(touch);
   say('')}
@@ -231,19 +261,54 @@ function fullscreen(on){
 const headH=()=>{const h=document.querySelector('header');return h.classList.contains('mini')?0:h.offsetHeight};
 function setMenu(open){$('menu').hidden=!open;$('menubtn').setAttribute('aria-expanded',open);$('menubtn').setAttribute('aria-pressed',open)}
 function closePanels(){$('panel').hidden=true;$('roles').setAttribute('aria-pressed',false);closeExtract();closeRotate()}
-$('menubtn').onclick=()=>{commit();const open=$('menu').hidden&&$('panel').hidden&&$('xpanel').hidden&&$('rpanel').hidden;closePanels();setMenu(open)};
-for(const id of['rotate','roles','extract','open'])$(id).addEventListener('click',()=>setMenu(false));
+$('menubtn').onclick=()=>{commit();document.querySelector('header').classList.remove('showopt');const open=$('menu').hidden&&$('panel').hidden&&$('xpanel').hidden&&$('rpanel').hidden;closePanels();setMenu(open)};
+for(const id of['rotate','roles','extract','open','saveas'])$(id).addEventListener('click',()=>setMenu(false));
 async function setMini(on){
   commit();const at=doc?visiblePage():0,hd=document.querySelector('header');
   setMenu(false);closePanels();hd.classList.toggle('mini',on);hd.classList.remove('showopt');document.body.classList.toggle('mini',on);
   document.body.classList.toggle('full',on&&isTouch);
   $('mini').setAttribute('aria-pressed',on);$('minilabel').textContent=on?'ひらく':'たたむ';
+  placeBar();
   if(!doc)return;current=at;await build();
   if($('view').value==='scroll')pages[at]?.el.scrollIntoView({block:'start'});
 }
 $('mini').onclick=()=>{const on=!document.body.classList.contains('mini');if(isTouch)fullscreen(on);setMini(on)};
+// たたんだバーは、画面の上下左右の好きなところに置ける
+let barPos={side:'left',at:.5};
+try{barPos={...barPos,...JSON.parse(localStorage.getItem('barpos'))}}catch(e){}
+function placeBar(){
+  const hd=document.querySelector('header'),st=hd.style,on=hd.classList.contains('mini');
+  st.left=st.top=st.right=st.bottom='';
+  if(!on){delete hd.dataset.side;delete document.body.dataset.side;return}
+  hd.dataset.side=document.body.dataset.side=barPos.side;
+  const flat=barPos.side==='top'||barPos.side==='bottom',full=flat?innerWidth:innerHeight,size=flat?hd.offsetWidth:hd.offsetHeight;
+  st[flat?'left':'top']=Math.max(4,Math.min(full-size-4,barPos.at*full-size/2))+'px';
+  st[barPos.side]='4px';
+  if(barPos.side==='bottom')st.top='auto';
+}
+addEventListener('resize',placeBar);
+$('grip').addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  const hd=document.querySelector('header'),r=hd.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;
+  let moved=false;
+  setMenu(false);closePanels();hd.classList.remove('showopt');$('grip').setPointerCapture(e.pointerId);
+  const move=m=>{moved=true;Object.assign(hd.style,{left:m.clientX-dx+'px',top:m.clientY-dy+'px',right:'auto',bottom:'auto'})};
+  const up=async u=>{
+    for(const[t,f]of[['pointermove',move],['pointerup',up],['pointercancel',up]])$('grip').removeEventListener(t,f);
+    if(moved&&u.type==='pointerup'){
+      // 指を離した場所にいちばん近い辺に寄せる
+      const d={left:u.clientX,right:innerWidth-u.clientX,top:u.clientY,bottom:innerHeight-u.clientY};
+      const side=Object.keys(d).sort((a,b)=>d[a]-d[b])[0],changed=side!==barPos.side;
+      barPos={side,at:side==='top'||side==='bottom'?u.clientX/innerWidth:u.clientY/innerHeight};
+      try{localStorage.setItem('barpos',JSON.stringify(barPos))}catch(e){}
+      placeBar();
+      if(changed&&doc&&!isFull()){current=visiblePage();await build()}
+    }else placeBar();
+  };
+  for(const[t,f]of[['pointermove',move],['pointerup',up],['pointercancel',up]])$('grip').addEventListener(t,f);
+});
 // ページに触れたら、たたんだバーの設定は閉じる
-addEventListener('pointerdown',e=>{if(!e.target.closest('header'))document.querySelector('header').classList.remove('showopt')},true);
+addEventListener('pointerdown',e=>{if(e.target.closest('header'))return;const hd=document.querySelector('header');hd.classList.remove('showopt');if(hd.classList.contains('mini'))setMenu(false)},true);
 $('file').onchange=e=>{const l=[...e.target.files];e.target.value='';addFiles(l)};
 addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',e=>{e.preventDefault();addFiles([...e.dataTransfer.files])});
@@ -260,6 +325,47 @@ async function idb(store,mode,fn){
 }
 function storeFailed(){storeOk=false;say('この端末では自動保存できません。閉じる前に「保存」してください。')}
 const put=(store,key,val)=>idb(store,'readwrite',o=>o.put(val,key)).catch(storeFailed);
+// meta: 保存したファイル名・保存先・保存した時点の書き込み（タブごと）
+const metas=new Map();
+async function getMeta(id){
+  if(!metas.has(id))metas.set(id,await idb('state','readonly',o=>o.get('meta:'+id)).catch(()=>null)||{});
+  return metas.get(id);
+}
+function setMeta(id,m){metas.set(id,m);return put('state','meta:'+id,m)}
+const sigOf=list=>JSON.stringify(list.map(p=>[p.items,p.rot||0]));
+// 保存してから書き込みが変わったか（一度も保存していなければ、書き込みがあるか）
+const unsaved=(list,m)=>m.sig?sigOf(list)!==m.sig:list.some(p=>p.items.length||p.rot);
+const canPick=!!window.showSaveFilePicker&&window.top===window&&!window.claude;
+const canShareFile=()=>!window.claude&&isTouch&&!!navigator.canShare?.({files:[new File([''],'a.pdf',{type:'application/pdf'})]});
+function labelSave(){
+  const m=metas.get(active)||{};
+  $('save').querySelector('span').textContent=m.savedName&&(m.handle||canShareFile())?'上書き':'保存';
+}
+// 選択肢を出して、押されたもの（の値）を返す
+function ask(text,choices,value){
+  return new Promise(done=>{
+    const box=document.createElement('div');box.className='ask';
+    const card=document.createElement('div'),t=document.createElement('p');card.setAttribute('role','dialog');t.textContent=text;card.append(t);
+    let input=null;
+    if(value!==undefined){input=document.createElement('input');input.type='text';input.value=value;input.setAttribute('aria-label','ファイル名');card.append(input)}
+    for(const[label,result,cls]of choices){
+      const b=document.createElement('button');b.textContent=label;if(cls)b.className=cls;
+      b.onclick=()=>{box.remove();done(input&&result?input.value.trim():result)};card.append(b)}
+    box.append(card);document.body.append(box);
+  });
+}
+// 共有シートは、ボタンを押した直後にしか開けないので、もう一度押してもらう
+function offerShare(file,overwrite){
+  return new Promise(done=>{
+    const box=document.createElement('div');box.className='ask';
+    const card=document.createElement('div'),t=document.createElement('p'),go=document.createElement('button'),no=document.createElement('button');
+    t.textContent=overwrite?'共有メニューの「"ファイル"に保存」で前回と同じ場所を選び、「置き換える」を選ぶと上書きされます。':'共有メニューの「"ファイル"に保存」を選んでください。';
+    go.className='primary';go.textContent='保存先を選ぶ';no.textContent='やめる';
+    no.onclick=()=>{box.remove();done(false)};
+    go.onclick=async()=>{try{await navigator.share({files:[file]});box.remove();done(true)}catch(e){if(e.name!=='AbortError')t.textContent='共有できませんでした。もう一度押してください。'}};
+    card.append(t,go,no);box.append(card);document.body.append(box);
+  });
+}
 const saveList=()=>put('state','list',{ids:docs.map(d=>d.id),names:docs.map(d=>d.name),active});
 
 function snapshot(){
@@ -283,14 +389,14 @@ function renderTabs(){
       const t=document.createElement('span'),n=document.createElement('button'),x=document.createElement('button');
       t.className='tab'+(d.id===active?' on':'');n.className='name';n.textContent=d.name.replace(/\.pdf$/i,'');
       n.onclick=()=>{closePager();if(d.id!==active)switchTo(d.id)};
-      x.textContent=closing===d.id?'消す？':'×';x.setAttribute('aria-label',d.name+'を閉じる');x.onclick=()=>closeTab(d.id);
+      x.textContent='×';x.setAttribute('aria-label',d.name+'を閉じる');x.onclick=()=>closeTab(d.id);
       t.append(n,x);return t}));
   }
 }
 function showEmpty(){
   ready=false;gen++;pages.forEach(unmount);pages=[];doc=null;bytes=null;active=null;history=[];filter=null;
   resetRoles();closePanels();$('pages').replaceChildren();$('nav').hidden=$('filterbar').hidden=true;$('empty').hidden=false;
-  for(const id of['save','undo','rotate','roles','extract','pagesbtn'])$(id).disabled=true;
+  for(const id of['save','saveas','undo','rotate','roles','extract','pagesbtn'])$(id).disabled=true;
   if(document.body.classList.contains('mini'))setMini(false);
 }
 async function switchTo(id){
@@ -302,40 +408,65 @@ async function switchTo(id){
     if(!m){const f=await idb('files','readonly',o=>o.get(id)),st=await idb('state','readonly',o=>o.get(id));if(!f)throw new Error('missing');m={bytes:f.bytes,state:st,history:[]};mem.set(id,m)}
     const d=await pdfjsLib.getDocument({data:m.bytes.slice()}).promise,st=m.state;
     gen++;pages.forEach(unmount);$('pages').replaceChildren();
+    await getMeta(id);
     active=id;doc=d;bytes=m.bytes;name=docs.find(x=>x.id===id).name;dirty=false;
     resetRoles();closePanels();
     $('view').value=st?.view||$('view').value;$('cover').checked=st?.cover??true;zoom=st?.zoom||1;current=st?.current||0;
-    $('names').value=st?.names||'';roleColor=new Map(st?.colors||[]);renderColors();
+    $('names').value=(st?.names||'').split('\n').filter(Boolean).join('、');roleColor=new Map(st?.colors||[]);renderColors();
     history=m.history||[];
     pages=(st?.pages||[]).map(p=>({items:structuredClone(p.items),rot:p.rot}));
     await build();
-    $('empty').hidden=true;$('save').disabled=false;$('undo').disabled=!history.length;
+    $('empty').hidden=true;$('save').disabled=$('saveas').disabled=false;$('undo').disabled=!history.length;labelSave();
     setTool(tool);renderTabs();saveList();
     if($('view').value==='scroll')pages[current]?.el.scrollIntoView({block:'start'});
     lastSaved=st?JSON.stringify(st):'';ready=true;
   }catch(e){say('このPDFは開けませんでした。');ready=!!doc}
   busy=false;
 }
+// ---- 保存したPDFを、あとで編集できるようにする ----
+// 保存するPDFには、書き込み前のPDFと書き込みデータを添付しておく
+const pdfDate=t=>'D:'+new Date(t).toISOString().replace(/[-:T]/g,'').slice(0,14);
+async function unpack(probe){
+  const att=Object.values(await probe.getAttachments()||{}),get=n=>att.find(a=>a.filename===n)?.content;
+  const data=get('daihon-data.json'),original=get('daihon-original.pdf');
+  if(!data||!original)return null;
+  const st=JSON.parse(new TextDecoder().decode(data)),mod=(await probe.getMetadata()).info.ModDate||'';
+  // 保存後にほかのアプリで変更されたPDFは、その変更を失わないように、そのまま開く
+  if(!mod.startsWith(pdfDate(st.modified)))return{changed:true};
+  return{bytes:new Uint8Array(original),state:{pages:st.pages,current:0,view:st.view,cover:st.cover,zoom:1,names:st.names,colors:st.colors}};
+}
+async function hashOf(buf){
+  try{return[...new Uint8Array(await crypto.subtle.digest('SHA-256',buf))].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return null}
+}
 async function addFiles(list){
   if(!list.length)return;
   if(!window.pdfjsLib||!window.PDFLib)return say('読み込みに失敗しました。通信状態を確認して再読み込みしてください。');
   await restored;
-  let last=null,failed=[];
+  let last=null,failed=[],fixed=[];
   for(const f of list){
     try{
       say('読み込み中…');
-      const buf=new Uint8Array(await f.arrayBuffer());
+      const buf=new Uint8Array(await f.arrayBuffer()),hash=await hashOf(buf);
       // 同じファイルがすでに開いていれば、そのタブ（書き込み済み）に切り替える
       let same=null;
-      for(const d of docs.filter(d=>d.name===f.name)){
-        const old=mem.get(d.id)?.bytes||(await idb('files','readonly',o=>o.get(d.id)).catch(()=>null))?.bytes;
-        if(old&&old.length===buf.length&&old.every((v,i)=>v===buf[i])){same=d.id;break}
+      for(const d of docs){
+        const m=await getMeta(d.id);
+        if(hash&&m.savedHash===hash){
+          const cur=d.id===active?pages:(mem.get(d.id)?.state||await idb('state','readonly',o=>o.get(d.id)))?.pages;
+          if(cur&&!unsaved(cur,m)){same=d.id;break}
+        }
+        if(d.name!==f.name)continue;
+        const old=mem.get(d.id)||await idb('files','readonly',o=>o.get(d.id)).catch(()=>null);
+        if(old&&(old.hash&&hash?old.hash===hash:old.bytes.length===buf.length&&old.bytes.every((v,i)=>v===buf[i]))){same=d.id;break}
       }
       if(same){last=same;continue}
-      await pdfjsLib.getDocument({data:buf.slice()}).promise;
-      const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-      docs.push({id,name:f.name});mem.set(id,{bytes:buf,state:null,history:[]});last=id;
-      await put('files',id,{bytes:buf});
+      const probe=await pdfjsLib.getDocument({data:buf.slice()}).promise;
+      let saved=null;try{saved=await unpack(probe)}catch(e){}
+      if(saved?.changed){fixed.push(f.name);saved=null}
+      const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7),src=saved?.bytes||buf,state=saved?.state||null;
+      docs.push({id,name:f.name});mem.set(id,{bytes:src,state,history:[],hash});last=id;
+      await put('files',id,{bytes:src,hash});
+      if(state){await put('state',id,state);await setMeta(id,{savedName:f.name,savedHash:hash,sig:sigOf(state.pages)})}
     }catch(e){failed.push(f.name)}
   }
   if(last){
@@ -344,17 +475,33 @@ async function addFiles(list){
     if(first&&docs.length===1&&isTouch&&Math.min(innerWidth,innerHeight)>=600&&!document.body.classList.contains('mini'))await setMini(true);
     navigator.storage?.persist?.().catch(()=>{});
   }
+  if(fixed.length)say('ほかのアプリで変更されているため、以前の書き込みは固定された状態で開きました：'+fixed.join('、'));
   if(failed.length)say('開けませんでした：'+failed.join('、')+'（パスワード付きや破損の可能性があります）');
 }
-// 閉じると書き込みも消えるので、2回押してもらう
+// 保存していない書き込みがあるタブは、保存するか破棄するかを聞いてから閉じる
 async function closeTab(id){
-  if(busy)return;
-  if(closing!==id){closing=id;renderTabs();say('閉じると、このアプリ内の書き込みも消えます。必要なら先に「保存」してください。');
-    setTimeout(()=>{if(closing===id){closing=null;renderTabs();say('')}},4000);return}
-  closing=null;commit();say('');
+  if(busy||closing)return;
+  closing=id;
+  try{
+    commit();autosave();
+    const m=await getMeta(id);
+    const list=id===active?pages:(mem.get(id)?.state||await idb('state','readonly',o=>o.get(id)).catch(()=>null))?.pages||[];
+    if(unsaved(list,m)){
+      if(id!==active){closePager();await switchTo(id);if(active!==id)return}
+      const answer=await ask('「'+docs.find(d=>d.id===id).name+'」には保存していない書き込みがあります。',
+        [[m.savedName&&(m.handle||canShareFile())?'上書き保存して閉じる':'保存して閉じる','save','primary'],['破棄して閉じる','discard','danger'],['キャンセル',null]]);
+      if(!answer)return;
+      if(answer==='save'&&!await exportPdf())return;
+    }
+    await removeTab(id);
+  }finally{closing=null}
+}
+async function removeTab(id){
+  say('');
   const i=docs.findIndex(d=>d.id===id),was=id===active;
-  docs.splice(i,1);mem.delete(id);if(was){ready=false;active=null}
+  docs.splice(i,1);mem.delete(id);metas.delete(id);if(was){ready=false;active=null}
   for(const s of['files','state'])idb(s,'readwrite',o=>o.delete(id)).catch(()=>{});
+  idb('state','readwrite',o=>o.delete('meta:'+id)).catch(()=>{});
   if(was){closePager();if(docs.length)await switchTo(docs[Math.min(i,docs.length-1)].id);else showEmpty()}
   renderTabs();saveList();
 }
@@ -558,7 +705,13 @@ function commit(){
 // ---- 役名マーカー ----
 const HUES=['#facc15','#f472b6','#4ade80','#38bdf8','#fb923c','#a78bfa','#f87171','#2dd4bf'];
 let textCache=null;
-const clean=t=>t.normalize('NFKC').replace(/\s/g,'');
+// 書体によって違う文字コードや字形になる漢字を、ひとつにそろえる
+const SAME={};
+for(const pair of'⺟母 ⻑長 ⻄西 ⻘青 ⻩黄 ⺠民 ⻨麦 ⻝食 ⻤鬼 ⻲亀 ⻱亀 ⻯竜 ⻫斉 ⻭歯 髙高 﨑崎 嵜崎 濵浜 濱浜 邊辺 邉辺 齋斎 齊斉 澤沢 櫻桜 國国 廣広 𠮷吉 德徳 惠恵 眞真 條条 龍竜 嶋島 嶌島 冨富 槇槙 瀨瀬 藏蔵 實実 榮栄 萬万 與与 靜静 禮礼 兒児'.split(' ')){const[a,b]=[...pair];SAME[a]=b}
+// 異体字の指定や、見えない文字
+const HIDDEN=/[\u200b-\u200f\u2060\ufeff\ufe00-\ufe0f\u{e0100}-\u{e01ef}]/gu;
+const unify=t=>[...t.replace(HIDDEN,'').normalize('NFKC')].map(c=>SAME[c]||c).join('');
+const clean=t=>unify(t).replace(/\s/g,'');
 
 // ページの文字を1字ずつの位置にして、読む方向に沿った「行」にまとめる
 async function pageLines(p){
@@ -572,7 +725,7 @@ async function pageLines(p){
     const ux=vert?0:t[0]/L,uy=vert?1:t[1]/L;
     // 文字の中心線
     const x=vert?t[4]:t[4]+uy*size*.38, y=vert?t[5]:t[5]-ux*size*.38;
-    const chars=[...it.str],ws=chars.map(c=>vert?1:m.measureText(c).width||1),sum=ws.reduce((a,b)=>a+b,0);
+    const chars=[...it.str.replace(HIDDEN,'')],ws=chars.map(c=>vert?1:m.measureText(c).width||1),sum=ws.reduce((a,b)=>a+b,0);
     let d=0;const cs=chars.map((c,i)=>{const w=len*ws[i]/sum,o={c,x:x+ux*(d+w/2),y:y+uy*(d+w/2),w,size};d+=w;return o});
     if(vert)v+=chars.length;
     else if(Math.abs(uy)>.7)v+=chars.length;
@@ -594,11 +747,14 @@ async function pageLines(p){
   if(tate)groups.reverse();
   return groups.map(g=>{
     g.cs.sort((a,b)=>along(a)-along(b));
-    let text='';const boxes=[],starts=[0];let end=null;
+    let text='';const boxes=[],starts=[0];let end=null,last=null;
     for(const c of g.cs){
+      // 太字にするために同じ文字を少しずらして2回書くPDFは、1回だけ数える
+      if(last&&last.c===c.c&&Math.abs(along(c)-along(last))<c.size*.2)continue;
+      last=c;
       const gap=end===null?0:along(c)-c.w/2-end;
       if(gap>c.size*.5){text+=' ';boxes.push(null);if(gap>c.size*1.4)starts.push(text.length)}
-      for(const n of c.c.normalize('NFKC')){const k=/\s/.test(n)?' ':n;for(let u=0;u<k.length;u++){text+=k[u];boxes.push(c)}}
+      for(const n of unify(c.c)){const k=/\s/.test(n)?' ':n;for(let u=0;u<k.length;u++){text+=k[u];boxes.push(c)}}
       end=along(c)+c.w/2;
     }
     return{text,boxes,tate,starts};
@@ -620,15 +776,20 @@ function colorOf(n){
   if(!roleColor.has(k)){const used=nameList().map(x=>roleColor.get(clean(x)));roleColor.set(k,HUES.find(h=>!used.includes(h))||HUES[roleColor.size%HUES.length])}
   return roleColor.get(k);
 }
+let openColor=null;
 function renderColors(){
-  $('rolecolors').replaceChildren(...nameList().map(n=>{
-    const row=document.createElement('div'),tag=document.createElement('b'),now=colorOf(n);row.className='rc';tag.textContent=n;tag.style.background=now;row.append(tag);
-    HUES.forEach((h,i)=>{const b=document.createElement('button');b.style.background=h;b.title=HUE_NAMES[i];b.setAttribute('aria-label',n+'の色を'+HUE_NAMES[i]+'にする');b.setAttribute('aria-pressed',h===now);
-      b.onclick=()=>setColor(n,h);row.append(b)});
-    const pick=document.createElement('input');pick.type='color';pick.value=now;pick.setAttribute('aria-label',n+'の色を自分で作る');pick.title='色を作る';
-    pick.onchange=()=>setColor(n,pick.value);row.append(pick);
-    return row;
-  }));
+  const names=nameList(),box=$('rolecolors');
+  const tags=names.map(n=>{
+    const t=document.createElement('button');t.className='role';t.textContent=n;t.style.background=colorOf(n);
+    t.setAttribute('aria-expanded',openColor===n);t.setAttribute('aria-label',n+'の色を変える');
+    t.onclick=()=>{openColor=openColor===n?null:n;renderColors()};return t});
+  box.replaceChildren(...tags);
+  if(!names.includes(openColor))return;
+  const n=openColor,row=document.createElement('div'),now=colorOf(n);row.className='rc';
+  HUES.forEach((h,i)=>{const b=document.createElement('button');b.style.background=h;b.title=HUE_NAMES[i];b.setAttribute('aria-label',n+'の色を'+HUE_NAMES[i]+'にする');b.setAttribute('aria-pressed',h===now);
+    b.onclick=()=>{openColor=null;setColor(n,h)};row.append(b)});
+  const pick=document.createElement('input');pick.type='color';pick.value=now;pick.setAttribute('aria-label',n+'の色を自分で作る');pick.title='色を作る';
+  pick.onchange=()=>{openColor=null;setColor(n,pick.value)};row.append(pick);box.append(row);
 }
 // 色を変えたら、付いているマーカーもすぐ塗り直す
 function setColor(n,h){
@@ -651,22 +812,40 @@ function findCandidates(lines){
     }
     for(const m of text.matchAll(/ ([^\s「『」』:()。、…!?]{1,8})(?=[「『])/g))if(!done.has(m.index+1)&&!(m[1].length===1&&/(^| )[^ ] $/.test(text.slice(0,m.index+1))))add(m[1],true);
   }
+  let first=0;found.forEach(f=>f.first=first++);
   return[...found].filter(([,f])=>f.n>=2||f.strong).sort((a,b)=>b[1].n-a[1].n).slice(0,80);
 }
-function syncCands(){const l=nameList().map(clean);document.querySelectorAll('#cands button').forEach(b=>b.setAttribute('aria-pressed',l.includes(b.dataset.name)))}
+const CAND_LIMIT=12;
+let cands=[],allCands=false;
+const pickedNames=()=>nameList().map(clean);
+function renderCands(){
+  const picked=pickedNames(),by=$('candsort').value;
+  const sorted=[...cands].sort((a,b)=>by==='first'?a[1].first-b[1].first:b[1].n-a[1].n||a[1].first-b[1].first);
+  // 折りたたんでいても、選んだ役は隠さない
+  const shown=allCands?sorted:sorted.filter(([n],i)=>i<CAND_LIMIT||picked.includes(n));
+  $('cands').replaceChildren(...shown.map(([n,f])=>{
+    const b=document.createElement('button'),c=document.createElement('small');b.dataset.name=n;c.textContent=f.n;b.append(n,c);
+    b.setAttribute('aria-label',n+'（'+f.n+'回）');
+    b.onclick=()=>{const l=nameList(),has=l.some(x=>clean(x)===n);$('names').value=(has?l.filter(x=>clean(x)!==n):[...l,n]).join('、');renderColors();syncCands()};return b}));
+  $('candbar').hidden=!cands.length;
+  $('candmore').hidden=sorted.length<=CAND_LIMIT;$('candmore').textContent=allCands?'少なく表示':'すべて（'+sorted.length+'）';
+  syncCands();
+}
+function syncCands(){const l=pickedNames();document.querySelectorAll('#cands button').forEach(b=>b.setAttribute('aria-pressed',l.includes(b.dataset.name)))}
+$('candsort').onchange=()=>{try{localStorage.setItem('candsort',$('candsort').value)}catch(e){}renderCands()};
+try{$('candsort').value=localStorage.getItem('candsort')||'count'}catch(e){}
+$('candmore').onclick=()=>{allCands=!allCands;renderCands()};
 async function showCands(){
-  if($('cands').children.length)return;
+  if(cands.length)return;
   const out=$('result');out.textContent='台本を読み取っています…';
   try{
-    const lines=await allLines(),c=findCandidates(lines);
-    $('cands').replaceChildren(...c.map(([n,f])=>{const b=document.createElement('button');b.dataset.name=n;b.textContent=n+' ('+f.n+')';
-      b.onclick=()=>{const l=nameList(),has=l.some(x=>clean(x)===n);$('names').value=(has?l.filter(x=>clean(x)!==n):[...l,n]).join('\n');renderColors();syncCands()};return b}));
-    syncCands();out.textContent=c.length?'':lines.flat().length?'候補が見つかりませんでした。役名を入力してください。':'このPDFから文字を読み取れません。';
+    const lines=await allLines();cands=findCandidates(lines);allCands=false;renderCands();
+    out.textContent=cands.length?'':lines.flat().length?'候補が見つかりませんでした。役名を入力してください。':'このPDFから文字を読み取れません。';
   }catch(e){if(e.message!=='changed')out.textContent='文字の読み取りに失敗しました。'}
 }
 const nameList=()=>[...new Set($('names').value.split(/[\n,、]/).map(s=>s.trim()).filter(Boolean))];
 $('names').oninput=()=>{renderColors();syncCands()};
-function resetRoles(){textCache=null;roleColor=new Map();$('names').value='';$('rolecolors').replaceChildren();$('cands').replaceChildren();endFind();$('pagesbtn').disabled=false;$('result').textContent='';$('panel').hidden=true;$('roles').setAttribute('aria-pressed',false);$('roles').disabled=false;closeExtract();$('extract').disabled=false;closeRotate();$('rotate').disabled=false}
+function resetRoles(){textCache=null;roleColor=new Map();$('names').value='';$('rolecolors').replaceChildren();$('cands').replaceChildren();cands=[];openColor=null;$('candbar').hidden=true;endFind();$('pagesbtn').disabled=false;$('result').textContent='';$('panel').hidden=true;$('roles').setAttribute('aria-pressed',false);$('roles').disabled=false;closeExtract();$('extract').disabled=false;closeRotate();$('rotate').disabled=false}
 $('roles').onclick=()=>{commit();const open=$('panel').hidden;$('panel').hidden=!open;$('roles').setAttribute('aria-pressed',open);closeExtract();closeRotate();if(open)showCands()};
 
 const hasAuto=()=>pages.filter(p=>p.items.some(i=>i.auto));
@@ -829,7 +1008,7 @@ $('jumpform').onsubmit=e=>{e.preventDefault();const n=Math.round(+$('jump').valu
   if(!(n>=1&&n<=pages.length)){$('pinfo').textContent='1〜'+pages.length+'の番号を入力してください。';return}
   closePager();goPage(n-1)};
 
-const fold=t=>t.normalize('NFKC').toLowerCase().replace(/\s/g,'');
+const fold=t=>clean(t).toLowerCase();
 function endFind(){found=[];at=-1;findWord='';$('findbar').hidden=true;pages.forEach(p=>{if(p.hits?.length){p.hits=[];draw(p)}})}
 $('findform').onsubmit=async e=>{
   e.preventDefault();const q=fold($('query').value),out=$('pinfo');
@@ -895,11 +1074,29 @@ $('extract').onclick=()=>{commit();const open=$('xpanel').hidden;closeExtract();
   if(open){$('xpanel').hidden=false;$('extract').setAttribute('aria-pressed',true);refreshExtract()}};
 $('xsave').onclick=()=>{commit();const v=$('which').value,t=targets(v);if(t.length)exportPdf(t,v.startsWith('role:')?v.slice(5):'マーカー')};
 $('save').onclick=()=>{commit();exportPdf()};
+$('saveas').onclick=async()=>{
+  commit();const m=await getMeta(active),stem=(m.savedName||name).replace(/\.pdf$/i,'');
+  let next=await ask('新しいファイル名',[['保存','ok','primary'],['キャンセル',null]],stem+'_コピー');
+  if(!next)return;
+  next=next.replace(/\.pdf$/i,'').replace(/[\\/:*?"<>|]/g,'')+'.pdf';
+  // 保存ボタンを押した直後でないと保存先を選べないので、ここでもう一度押してもらう
+  if(canPick&&!await ask('「'+next+'」の保存先を選びます。',[['保存先を選ぶ',true,'primary'],['キャンセル',false]]))return;
+  exportPdf(null,null,next);
+};
 
-// only を指定すると、そのページだけのPDFにする
-async function exportPdf(only,label){
-  $('save').disabled=$('xsave').disabled=true;say('PDFを作成中…');
+// only を指定すると、そのページだけのPDFにする。as は別名で保存するときのファイル名
+// 2回目からは、前回と同じファイルに上書きする。保存できたら true を返す
+async function exportPdf(only,label,as){
+  const id=active,m=metas.get(id)||{},overwrite=!only&&!as&&!!m.savedName;
+  const stem=name.replace(/\.pdf$/i,'').replace(/(_書き込み済み)+/g,'');
+  let filename=only?stem+'_'+label.replace(/[\\/:*?"<>|]/g,'')+'抜き出し.pdf':as||m.savedName||stem+'_書き込み済み.pdf';
+  let handle=overwrite?m.handle:null,ok=false;
+  $('save').disabled=$('saveas').disabled=$('xsave').disabled=true;
   try{
+    // 保存先の許可や選択は、ボタンを押した直後に行う
+    if(handle&&await handle.requestPermission({mode:'readwrite'})!=='granted')handle=null;
+    if(!handle&&canPick){handle=await showSaveFilePicker({suggestedName:filename,types:[{description:'PDF',accept:{'application/pdf':['.pdf']}}]});filename=handle.name}
+    say('PDFを作成中…');
     const{PDFDocument,degrees}=PDFLib,out=await PDFDocument.load(bytes);
     for(let i=0;i<pages.length;i++){
       const p=pages[i],vp=p.page.getViewport({scale:1,rotation:(p.page.rotate+p.rot)%360});
@@ -914,26 +1111,29 @@ async function exportPdf(only,label){
     if(only){result=await PDFDocument.create();(await result.copyPages(out,only)).forEach(pg=>result.addPage(pg))}
     const mode=$('view').value;
     if(mode!=='scroll')result.catalog.getOrCreateViewerPreferences().setReadingDirection(mode==='rtl'?PDFLib.ReadingDirection.R2L:PDFLib.ReadingDirection.L2R);
-    const suffix=only?'_'+label.replace(/[\\/:*?"<>|]/g,'')+'抜き出し':'_書き込み済み';
-    const data=new Blob([await result.save()],{type:'application/pdf'}),filename=name.replace(/\.pdf$/i,'')+suffix+'.pdf';
-    if(window.claude){const d=await window.claude.use('downloads');if(!d)throw new Error('unavailable');await d.save({filename,data})}
-    else{
-      const file=new File([data],filename,{type:'application/pdf'});
-      if(isTouch&&navigator.canShare?.({files:[file]})){offerShare(file,!only);$('save').disabled=$('xsave').disabled=false;return say('')}
-      const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click()}
-    if(!only)dirty=false;say('保存の操作が完了しました。');
-  }catch(err){say('保存できませんでした。キャンセルしたか、保護されたPDFの可能性があります。')}
-  $('save').disabled=$('xsave').disabled=false;
-}
-// 共有シートは、ボタンを押した直後にしか開けないので、もう一度押してもらう
-function offerShare(file,all){
-  const box=document.createElement('div');box.style.cssText='position:fixed;inset:0;z-index:30;background:#0007;display:flex;align-items:center;justify-content:center';
-  const card=document.createElement('div');card.style.cssText='background:var(--bar);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px;max-width:320px;text-align:center';
-  const t=document.createElement('div');t.textContent='PDFができました。共有メニューの「"ファイル"に保存」を選んでください。';
-  const go=document.createElement('button');go.className='primary';go.textContent='保存先を選ぶ';
-  const no=document.createElement('button');no.textContent='閉じる';no.onclick=()=>box.remove();
-  go.onclick=async()=>{try{await navigator.share({files:[file]});if(all)dirty=false;box.remove()}catch(e){if(e.name!=='AbortError')t.textContent='共有できませんでした。もう一度押してください。'}};
-  card.append(t,go,no);box.append(card);document.body.append(box);
+    // あとで編集できるように、書き込み前のPDF（抜き出しはそのページだけ）とデータを添付する
+    let original=bytes;
+    if(only){const o=await PDFDocument.create();(await o.copyPages(await PDFDocument.load(bytes),only)).forEach(pg=>o.addPage(pg));original=await o.save()}
+    const modified=Math.floor(Date.now()/1000)*1000;
+    const state={v:1,modified,pages:(only||pages.map((p,i)=>i)).map(i=>({items:pages[i].items,rot:pages[i].rot||0})),
+      view:$('view').value,cover:$('cover').checked,names:$('names').value,colors:[...roleColor]};
+    await result.attach(original,'daihon-original.pdf',{mimeType:'application/pdf'});
+    await result.attach(new TextEncoder().encode(JSON.stringify(state)),'daihon-data.json',{mimeType:'application/json'});
+    result.setModificationDate(new Date(modified));
+    const out8=await result.save(),data=new Blob([out8],{type:'application/pdf'});
+    const sig=sigOf(state.pages);
+    if(handle){const w=await handle.createWritable();await w.write(data);await w.close()}
+    else if(window.claude){const d=await window.claude.use('downloads');if(!d)throw new Error('unavailable');await d.save({filename,data})}
+    else if(canShareFile()){say('');if(!await offerShare(new File([data],filename,{type:'application/pdf'}),overwrite))throw new DOMException('cancel','AbortError')}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click()}
+    ok=true;
+    if(!only){
+      dirty=false;await setMeta(id,{savedName:filename,handle,savedHash:await hashOf(out8),sig});
+      say(handle?(overwrite?'上書き保存しました：':'保存しました：')+filename:'「'+filename+'」の保存の操作が完了しました。');
+    }else say('保存の操作が完了しました。');
+  }catch(err){say(err.name==='AbortError'?'保存をやめました。':'保存できませんでした。キャンセルしたか、保護されたPDFの可能性があります。')}
+  $('save').disabled=$('saveas').disabled=$('xsave').disabled=false;labelSave();
+  return ok;
 }
 addEventListener('beforeunload',e=>{if(dirty&&!storeOk)e.preventDefault()});
 var restored=window.pdfjsLib&&window.PDFLib?restore():null;
