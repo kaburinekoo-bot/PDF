@@ -824,10 +824,13 @@ let textCache=null;
 // 書体によって違う文字コードや字形になる漢字を、ひとつにそろえる
 const SAME={};
 for(const pair of'⺟母 ⻑長 ⻄西 ⻘青 ⻩黄 ⺠民 ⻨麦 ⻝食 ⻤鬼 ⻲亀 ⻱亀 ⻯竜 ⻫斉 ⻭歯 髙高 﨑崎 嵜崎 濵浜 濱浜 邊辺 邉辺 齋斎 齊斉 澤沢 櫻桜 國国 廣広 𠮷吉 德徳 惠恵 眞真 條条 龍竜 嶋島 嶌島 冨富 槇槙 瀨瀬 藏蔵 實実 榮栄 萬万 與与 靜静 禮礼 兒児'.split(' ')){const[a,b]=[...pair];SAME[a]=b}
+for(const c of'·•‧∙⋅⸱')SAME[c]='・';
+// かなの後ろの横線は、長音「ー」とみなす（文字数は変えない）
+const longVowel=t=>t.replace(/(?<=[ぁ-ヿ])[\u2010-\u2015\u2212\u2500\u2501\u23af\u3161|-]/g,'ー');
 // 異体字の指定や、見えない文字
 const HIDDEN=/[\u200b-\u200f\u2060\ufeff\ufe00-\ufe0f\u{e0100}-\u{e01ef}]/gu;
 const unify=t=>[...t.replace(HIDDEN,'').normalize('NFKC')].map(c=>SAME[c]||c).join('');
-const clean=t=>unify(t).replace(/\s/g,'');
+const clean=t=>longVowel(unify(t).replace(/\s/g,''));
 
 // ページの文字を1字ずつの位置にして、読む方向に沿った「行」にまとめる
 async function pageLines(p){
@@ -873,7 +876,7 @@ async function pageLines(p){
       for(const n of unify(c.c)){const k=/\s/.test(n)?' ':n;for(let u=0;u<k.length;u++){text+=k[u];boxes.push(c)}}
       end=along(c)+c.w/2;
     }
-    return{text,boxes,tate,starts};
+    return{text:longVowel(text),boxes,tate,starts};
   });
 }
 async function allLines(){
@@ -926,7 +929,7 @@ function findCandidates(lines){
       const m=part.slice(skip).match(/^((?:[^\s「『:()【】\[\]<>。、…!?] ){1,4}[^\s「『:()【】\[\]<>。、…!?](?![^\s「『:(】\]>])|[^\s「『:()【】\[\]<>。、…!?]{1,12})[】\]>〉》]?(\s*\([^)]{0,10}\))?(\s*[「『:]|\s+(?=\S))/);
       if(m){add(m[1],/[「『:]/.test(m[3]));done.add(st+skip)}
     }
-    for(const m of text.matchAll(/ ([^\s「『」』:()。、…!?]{1,8})(?=[「『])/g))if(!done.has(m.index+1)&&!(m[1].length===1&&/(^| )[^ ] $/.test(text.slice(0,m.index+1))))add(m[1],true);
+    for(const m of text.matchAll(/ ([^\s「『」』:()。、…!?]{1,8})(?= *(?:\([^)]{0,10}\) *|[MN](?![a-zA-Z]) *)?[「『])/g))if(!done.has(m.index+1)&&!(m[1].length===1&&/(^| )[^ ] $/.test(text.slice(0,m.index+1))))add(m[1],true);
   }
   let first=0;found.forEach(f=>f.first=first++);
   return[...found].filter(([,f])=>f.n>=2||f.strong).sort((a,b)=>b[1].n-a[1].n).slice(0,80);
@@ -974,9 +977,14 @@ $('mark').onclick=async()=>{
   const anywhere=$('anywhere').checked,count=names.map(()=>0);
   // 長い役名を先に照合する（「太郎の母」と「太郎」を区別する）
   const order=names.map((n,i)=>({i,key:clean(n)})).filter(o=>o.key).sort((a,b)=>b.key.length-a.key.length);
+  const startAt=(l,k)=>{const b=l.boxes[k];return(l.tate?b.y:b.x)-b.w/2};
+  const columns=[];
+  for(const l of lines.flat())for(const m of l.text.matchAll(/(?<=^| )[^ 「『]{1,12}(?= *(?:\([^)]{0,10}\) *|[MN] *)?[「『])/g))columns.push(startAt(l,m.index));
+  // 同じ位置に2回以上あれば、役名の欄とみなす
+  const inColumn=(at,size)=>columns.filter(c=>Math.abs(c-at)<size*.6).length>=2;
   const add=pages.map((p,pi)=>{
     const marks=[];
-    for(const{text,boxes,starts}of lines[pi]){
+    for(const line of lines[pi]){const{text,boxes,starts}=line;
       const idx=[];let flat='';for(let i=0;i<text.length;i++)if(text[i]!==' '){flat+=text[i];idx.push(i)}
       const used=[];
       for(const{i,key}of order){
@@ -985,8 +993,11 @@ $('mark').onclick=async()=>{
           // 行や段の先頭にある、または直後が「 のものを役名とみなす
           const head=starts.some(st=>s>=st&&LEAD.test(text.slice(st,s))&&text.slice(st,s).match(LEAD)[0].length===s-st);
           const ends=after===undefined||/[\s「『:(・&、,…―—】\]>〉》=]/.test(after)||/^[MNO](?![a-zA-Z])/.test(text.slice(e+1));
-          const quoted=/^\s*[「『]/.test(text.slice(e+1))&&(s===0||text[s-1]===' ');
-          if(!anywhere&&!(quoted||(head&&ends)))continue;
+          // 役名と「の間に（M）（声）Nなどがあっても、役名とみなす
+          const quoted=/^ *(\([^)]{0,10}\)? *|[MNO](?![a-zA-Z]) *)?\)? *[「『]/.test(text.slice(e+1))&&(s===0||text[s-1]===' ');
+          // 役名だけでセリフが次の行にある場合は、役名の欄の位置で見分ける
+          const column=ends&&(s===0||text[s-1]===' ')&&inColumn(startAt(line,s),boxes[s].size);
+          if(!anywhere&&!(quoted||(head&&ends)||column))continue;
           if(used.some(([a,b])=>s<=b&&e>=a))continue;
           // 役名に続く（M）などもまとめて塗る
           const tail=text.slice(e+1).match(/^ *(\([^)]{0,10}\)|[MN](?![a-zA-Z]))/);
