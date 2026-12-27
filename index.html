@@ -70,7 +70,13 @@ input[type=color]{width:36px;height:32px;padding:2px;background:var(--bar);borde
 #msg:empty{display:none}
 #panel{width:100%;max-height:45vh;overflow:auto;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding:8px 5px 4px}
 #names{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-width:420px}
-#xpanel{width:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:8px}
+#xpanel{width:100%;max-height:45vh;overflow:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--line);padding:8px 5px 4px}
+#which{width:100%;display:flex;flex-direction:column;gap:6px}
+#which .group{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+#which .hint{min-width:4em}
+#which button{display:inline-flex;align-items:center;gap:5px;font-size:13px;padding:4px 10px;border-radius:999px}
+#which i{width:12px;height:12px;border-radius:50%;border:1px solid #fff}
+#which small{font-size:10px;opacity:.6}
 .rc{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%}
 .rc button{width:28px;height:28px;border-radius:50%;padding:0;border:2px solid var(--line)}
 .rc button[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:1px}
@@ -160,7 +166,7 @@ input[type=color]{width:36px;height:32px;padding:2px;background:var(--bar);borde
     <button id="rleft">↺ 左に90°</button> <button id="rright">↻ 右に90°</button>
   </div>
   <div id="xpanel" hidden>
-    <label>抜き出すページ <select id="which"></select></label>
+    <div id="which" role="group" aria-label="抜き出すマーカー（複数選べます）"></div>
     <label>一緒に含める <select id="around"><option value="none">なし</option><option value="next">次の1ページ（続き）</option><option value="both">前後1ページ</option></select></label>
     <div id="xinfo" role="status"></div>
     <button id="xview" class="primary">このページだけ表示</button>
@@ -955,7 +961,7 @@ async function showCands(){
 }
 const nameList=()=>[...new Set($('names').value.split(/[\n,、]/).map(s=>s.trim()).filter(Boolean))];
 $('names').oninput=()=>{renderColors();syncCands()};
-function resetRoles(){textCache=null;roleColor=new Map();$('names').value='';$('rolecolors').replaceChildren();$('cands').replaceChildren();cands=[];openColor=null;$('candbar').hidden=true;endFind();$('pagesbtn').disabled=false;$('result').textContent='';$('panel').hidden=true;$('roles').setAttribute('aria-pressed',false);$('roles').disabled=false;closeExtract();$('extract').disabled=false;closeRotate();$('rotate').disabled=false}
+function resetRoles(){textCache=null;roleColor=new Map();$('names').value='';$('rolecolors').replaceChildren();$('cands').replaceChildren();cands=[];openColor=null;xpick=new Set();$('candbar').hidden=true;endFind();$('pagesbtn').disabled=false;$('result').textContent='';$('panel').hidden=true;$('roles').setAttribute('aria-pressed',false);$('roles').disabled=false;closeExtract();$('extract').disabled=false;closeRotate();$('rotate').disabled=false}
 $('roles').onclick=()=>{commit();const open=$('panel').hidden;$('panel').hidden=!open;$('roles').setAttribute('aria-pressed',open);closeExtract();closeRotate();if(open)showCands()};
 
 const hasAuto=()=>pages.filter(p=>p.items.some(i=>i.auto));
@@ -1159,30 +1165,52 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('pager').hidden)closePage
 
 // ---- ページ抜き出し ----
 function closeExtract(){$('xpanel').hidden=true;$('extract').setAttribute('aria-pressed',false)}
-const matches=(it,v)=>!!it.marker&&(v==='all'||(v==='hand'?!it.auto:it.role===v.slice(5)));
-function targets(v){
+// 選んだ役名・色（複数可）。何も選んでいなければ、マーカーがある全ページ
+let xpick=new Set();
+const matches=it=>!!it.marker&&(!xpick.size||xpick.has('role:'+it.role)||xpick.has('color:'+it.color)||(!it.auto&&xpick.has('hand')));
+function targets(){
   const mode=$('around').value,set=new Set();
-  pages.forEach((p,i)=>{if(!p.items.some(it=>matches(it,v)))return;
+  pages.forEach((p,i)=>{if(!p.items.some(matches))return;
     for(let j=i-(mode==='both'?1:0);j<=i+(mode==='none'?0:1);j++)if(j>=0&&j<pages.length)set.add(j)});
   return[...set].sort((a,b)=>a-b);
 }
+const markName=c=>HUE_NAMES[HUES.indexOf(c)]||COLORS.find(x=>x[1]===c)?.[0]||'';
 function refreshExtract(){
-  const sel=$('which'),was=sel.value;
-  const roles=[...new Set(pages.flatMap(p=>p.items.map(i=>i.role).filter(Boolean)))];
-  const opts=[['all','マーカーがある全ページ'],...roles.map(r=>['role:'+r,'「'+r+'」のマーカーがあるページ']),['hand','手で引いた蛍光ペンがあるページ']];
-  sel.replaceChildren(...opts.map(([v,t])=>new Option(t,v)));
-  if(opts.some(o=>o[0]===was))sel.value=was;
-  const t=targets(sel.value);
+  // 役名・色ごとに、マーカーがあるページ数を数える
+  const roles=new Map(),colors=new Map(),hand=new Set();
+  const add=(m,k,i)=>{if(!m.has(k))m.set(k,new Set());m.get(k).add(i)};
+  pages.forEach((p,i)=>p.items.forEach(it=>{if(!it.marker)return;add(colors,it.color,i);if(it.auto)add(roles,it.role,i);else hand.add(i)}));
+  const keys=new Set([...[...roles.keys()].map(r=>'role:'+r),...[...colors.keys()].map(c=>'color:'+c),...(hand.size?['hand']:[])]);
+  xpick=new Set([...xpick].filter(k=>keys.has(k)));
+  const chip=(key,text,count,color)=>{
+    const b=document.createElement('button'),n=document.createElement('small');b.dataset.key=key||'all';
+    if(color){const dot=document.createElement('i');dot.style.background=color;b.append(dot)}
+    b.append(text);if(count){n.textContent=count;b.append(n)}
+    b.setAttribute('aria-pressed',key?xpick.has(key):!xpick.size);
+    b.onclick=()=>{if(!key)xpick.clear();else if(!xpick.delete(key))xpick.add(key);refreshExtract()};return b};
+  const group=(title,chips)=>{const d=document.createElement('div'),t=document.createElement('span');d.className='group';t.className='hint';t.textContent=title;d.append(t,...chips);return d};
+  const bySize=m=>[...m].sort((a,b)=>b[1].size-a[1].size);
+  const groups=[group('まとめて',[chip('','すべて'),...(hand.size?[chip('hand','手で引いた分',hand.size)]:[])])];
+  if(roles.size)groups.push(group('役名',bySize(roles).map(([r,set])=>chip('role:'+r,r,set.size,nameColor(r)))));
+  if(colors.size)groups.push(group('色',bySize(colors).map(([c,set])=>{const b=chip('color:'+c,markName(c),set.size,c);b.setAttribute('aria-label',(markName(c)||'色 '+c)+'のマーカー（'+set.size+'ページ）');return b})));
+  $('which').replaceChildren(...groups);
+  const t=targets();
   $('xinfo').textContent=t.length?t.length+'枚（'+t.map(i=>i+1).join('、')+'ページ）':'該当するページがありません。';
   $('xsave').disabled=$('xview').disabled=!t.length;
 }
-$('xview').onclick=()=>{commit();const t=targets($('which').value);if(!t.length)return;
+const nameColor=r=>pages.flatMap(p=>p.items).find(i=>i.auto&&i.role===r)?.color;
+// 保存するファイル名に入れる言葉
+function pickLabel(){
+  const l=[...xpick].map(k=>k==='hand'?'手書き':k.startsWith('role:')?k.slice(5):markName(k.slice(6))||k.slice(7));
+  return l.length&&l.length<=3?l.join('・'):'マーカー';
+}
+$('xview').onclick=()=>{commit();const t=targets();if(!t.length)return;
   filter=t;current=t[0];closeExtract();layout();scrollTo({top:0})};
 $('showall').onclick=()=>{commit();filter=null;layout();if($('view').value==='scroll')pages[current]?.el.scrollIntoView({block:'center'})};
-$('which').onchange=$('around').onchange=refreshExtract;
+$('around').onchange=refreshExtract;
 $('extract').onclick=()=>{commit();const open=$('xpanel').hidden;closeExtract();closeRotate();$('panel').hidden=true;$('roles').setAttribute('aria-pressed',false);
   if(open){$('xpanel').hidden=false;$('extract').setAttribute('aria-pressed',true);refreshExtract()}};
-$('xsave').onclick=()=>{commit();const v=$('which').value,t=targets(v);if(t.length)exportPdf(t,v.startsWith('role:')?v.slice(5):'マーカー')};
+$('xsave').onclick=()=>{commit();const t=targets();if(t.length)exportPdf(t,pickLabel())};
 $('save').onclick=()=>{commit();exportPdf()};
 $('saveas').onclick=async()=>{
   commit();const m=await getMeta(active),stem=(m.savedName||name).replace(/\.pdf$/i,'');
