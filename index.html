@@ -90,6 +90,17 @@ input[type=color]{width:36px;height:32px;padding:2px;background:var(--bar);borde
 .ask input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
 .ask button{min-height:44px}
 .ask .danger{color:#c62828}
+.ask>div.editor{max-height:90vh}
+.editor .list{overflow:auto;display:flex;flex-direction:column;gap:4px;min-height:0}
+.editor .list>div{display:flex;align-items:center;gap:6px;text-align:left}
+.editor .list label,.editor .list span{flex:1;min-height:36px;display:flex;align-items:center;gap:6px}
+.editor .list button{width:40px;min-height:36px;padding:0}
+.editor>button{flex:none}
+.width{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.width input{width:130px}
+.width output{min-width:2.5em}
+#colors{display:inline-flex;flex-wrap:wrap;gap:4px}
+.ering{position:absolute;border:1.5px solid #667085;border-radius:50%;background:#98a2b322;pointer-events:none;z-index:2}
 </style>
 <header>
   <input id="file" type="file" accept="application/pdf,.pdf" multiple hidden>
@@ -109,22 +120,26 @@ input[type=color]{width:36px;height:32px;padding:2px;background:var(--bar);borde
     <button class="tb" id="mini" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 20v-5h5M20 9h-5V4M4 15h5v5"/></svg><span><b id="minilabel">たたむ</b></span></button>
   </div>
   <div id="optrow" hidden>
-  <select id="pentype" aria-label="ペンの種類" hidden><option value="ball">ボールペン</option><option value="pencil">鉛筆</option><option value="brush">筆ペン</option><option value="dash">点線</option><option value="straight">直線</option><option value="wave">波線</option></select>
+  <select id="pentype" aria-label="ペンの種類" hidden><option value="pencil">鉛筆</option><option value="ball">ボールペン</option><option value="brush">筆ペン</option><option value="dash">点線</option><option value="straight">直線</option><option value="wave">波線</option></select>
+  <label id="straightbox" hidden><input type="checkbox" id="straight" checked> 直線</label>
   <span id="colors"></span>
-  <label class="mix">色を作る<input type="color" id="newcolor" value="#8b5cf6"></label>
-  <select id="size" aria-label="太さ・文字の大きさ"><option value="0">小</option><option value="1" selected>中</option><option value="2">大</option></select>
+  <label class="mix">色を追加<input type="color" id="newcolor" value="#8b5cf6"></label>
+  <button id="palette">色を編集</button>
+  <label class="width"><span id="widthname">太さ</span><input type="range" id="size" step="0.5"><output id="sizeout"></output></label>
   <label id="penbox" hidden><input type="checkbox" id="penonly"> ペンシルで書き、指はスクロール</label>
   </div>
   <div id="menu" hidden>
-    <button id="open">PDFを開く</button>
-    <button id="saveas" disabled>別名で保存</button>
-  <select id="view" aria-label="表示方法"><option value="scroll">縦スクロール</option><option value="rtl">右綴じ（右→左）</option><option value="ltr">左綴じ（左→右）</option></select>
+    <button class="tb" id="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg><span>開く</span></button>
+    <button class="tb" id="saveas" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM12 10v7M9 14l3 3 3-3"/></svg><span>別名保存</span></button>
+    <button class="tb" id="viewbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h8v14H3zM13 5h8v14h-8z"/></svg><span>表示</span></button>
+    <button class="tb" id="zout" aria-label="縮小"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5M8 11h6"/></svg><span>縮小</span></button>
+    <button class="tb" id="zin" aria-label="拡大"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5M8 11h6M11 8v6"/></svg><span>拡大</span></button>
+    <button class="tb" id="rotate" aria-pressed="false" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 11-3-6.2M20 4v5h-5"/></svg><span>回転</span></button>
+    <button class="tb" id="roles" aria-pressed="false" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4a4 4 0 100 8 4 4 0 000-8zM2 21c0-8 14-8 14 0M16 6h6M16 10h6"/></svg><span>役名</span></button>
+    <button class="tb" id="extract" aria-pressed="false" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v5M6 3v18h6M15 18h7M19 15l3 3-3 3"/></svg><span>抜き出し</span></button>
+    <button class="tb" id="custom"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0M16 4v4M8 10v4M18 16v4"/></svg><span>配置</span></button>
+  <select id="view" aria-label="表示方法" hidden><option value="scroll">縦スクロール</option><option value="rtl">右綴じ（右→左）</option><option value="ltr">左綴じ（左→右）</option></select>
   <label id="coverbox" hidden><input type="checkbox" id="cover" checked> 1ページ目は単独</label>
-    <button id="zout" aria-label="縮小">－</button>
-    <button id="zin" aria-label="拡大">＋</button>
-    <button id="rotate" aria-pressed="false" disabled>回転</button>
-    <button id="roles" aria-pressed="false" disabled>役名マーカー</button>
-    <button id="extract" aria-pressed="false" disabled>ページ抜き出し</button>
   </div>
   <div id="msg" role="status"></div>
   <div id="panel" hidden>
@@ -218,30 +233,67 @@ main{padding:16px;overflow-x:auto;min-height:70vh}
 <script>
 const $=id=>document.getElementById(id);
 const COLORS=[['黒','#111111'],['赤','#d92d20'],['青','#175cd3'],['緑','#067647'],['黄','#facc15']];
-const PEN=[1.2,2.5,5],MARK=[8,14,22],FONT=[10,14,22];
+// 道具ごとの太さ（消しゴムは画面上の直径、ほかはページ上の大きさ）
+const RANGE={pen:['太さ',.5,14,3],marker:['太さ',4,40,14],erase:['消しゴム',6,80,20],text:['文字',8,48,14]};
+const widths=Object.fromEntries(Object.entries(RANGE).map(([k,v])=>[k,v[3]]));
+try{Object.assign(widths,JSON.parse(localStorage.getItem('widths')))}catch(e){}
 let tool='move',color=COLORS[0][1],zoom=1,bytes=null,name='document.pdf',doc=null,pages=[],history=[],editing=null,dirty=false,gen=0;
 const say=t=>$('msg').textContent=t;
 
 const isHex=c=>/^#[0-9a-f]{6}$/i.test(c);
-let custom=[]; // 自分で作った色（新しい順に残す。この端末のブラウザに保存）
-try{custom=JSON.parse(localStorage.getItem('pdfColors')||'[]').filter(isHex).slice(-6)}catch(e){}
+const BASE=COLORS.map(x=>x[1]);
+let palette=[]; // 並びも含めて、この端末のブラウザに保存
+try{palette=JSON.parse(localStorage.getItem('palette')).filter(isHex)}catch(e){}
+if(!palette.length){let old=[];try{old=JSON.parse(localStorage.getItem('pdfColors')||'[]').filter(isHex)}catch(e){}palette=[...BASE,...old]}
+const colorName=c=>COLORS.find(x=>x[1]===c)?.[0]||'色 '+c;
+const savePalette=()=>{try{localStorage.setItem('palette',JSON.stringify(palette))}catch(e){}};
 function renderSwatches(){
-  $('colors').replaceChildren(...[...COLORS,...custom.map(c=>['自分の色 '+c,c])].flatMap(([label,c])=>{
-    const b=document.createElement('button');b.className='sw';b.style.background=c;b.title=label;b.setAttribute('aria-label',label);b.setAttribute('aria-pressed',c===color);
+  $('colors').replaceChildren(...palette.flatMap(c=>{
+    const b=document.createElement('button');b.className='sw';b.style.background=c;b.title=colorName(c);b.setAttribute('aria-label',colorName(c));b.setAttribute('aria-pressed',c===color);
     b.onclick=()=>{color=c;renderSwatches()};return[b,' ']}));
 }
-$('newcolor').onchange=e=>{
-  color=e.target.value;
-  if(!COLORS.some(x=>x[1]===color)){custom=[...custom.filter(c=>c!==color),color].slice(-6);try{localStorage.setItem('pdfColors',JSON.stringify(custom))}catch(x){}}
-  renderSwatches();
+function setPalette(list){
+  palette=[...new Set(list)];if(!palette.includes(color))color=palette[0];savePalette();renderSwatches();
+}
+$('newcolor').onchange=e=>{color=e.target.value;setPalette([...palette,color])};
+$('palette').onclick=()=>{
+  const box=document.createElement('div'),card=document.createElement('div');box.className='ask';card.className='editor';card.setAttribute('role','dialog');
+  const render=()=>{
+    const title=document.createElement('p');title.textContent='色の四角を押すと変更できます。';
+    const list=document.createElement('div');list.className='list';
+    palette.forEach((c,i)=>{
+      const row=document.createElement('div'),pick=document.createElement('input');pick.type='color';pick.value=c;pick.setAttribute('aria-label',colorName(c)+'を変更');
+      pick.onchange=()=>{const l=[...palette];l[i]=pick.value;if(color===c)color=pick.value;set(l)};
+      const name=document.createElement('span');name.textContent=colorName(c);row.append(pick,name);
+      for(const[text,word,off,next]of[['↑','前へ',i===0,()=>swap(i,i-1)],['↓','後ろへ',i===palette.length-1,()=>swap(i,i+1)],['×','削除',palette.length===1,()=>palette.filter((_,j)=>j!==i)]]){
+        const b=document.createElement('button');b.textContent=text;b.disabled=off;b.setAttribute('aria-label',colorName(c)+'を'+word);b.onclick=()=>set(next());row.append(b)}
+      list.append(row);
+    });
+    const reset=document.createElement('button'),ok=document.createElement('button');
+    reset.textContent='最初の色に戻す';reset.onclick=()=>set(BASE);ok.textContent='完了';ok.className='primary';ok.onclick=()=>box.remove();
+    const top=card.querySelector('.list')?.scrollTop||0;card.replaceChildren(title,list,reset,ok);list.scrollTop=top;
+  };
+  const swap=(i,j)=>{const l=[...palette];[l[i],l[j]]=[l[j],l[i]];return l};
+  const set=l=>{setPalette(l);render()};
+  render();box.append(card);document.body.append(box);
 };
+if(!palette.includes(color))color=palette[0];
 renderSwatches();
+try{$('pentype').value=localStorage.getItem('pentype')||'pencil';$('straight').checked=localStorage.getItem('straight')!=='0'}catch(e){}
+$('pentype').onchange=()=>{try{localStorage.setItem('pentype',$('pentype').value)}catch(e){}};
+$('straight').onchange=()=>{try{localStorage.setItem('straight',$('straight').checked?'1':'0')}catch(e){}};
+function showWidth(){
+  const r=RANGE[tool];if(!r)return;
+  const[label,min,max]=r,el=$('size');el.min=min;el.max=max;el.step=tool==='pen'?.5:1;el.value=widths[tool];
+  $('widthname').textContent=label;$('sizeout').textContent=widths[tool];
+}
+$('size').oninput=()=>{if(!RANGE[tool])return;widths[tool]=+$('size').value;$('sizeout').textContent=widths[tool];try{localStorage.setItem('widths',JSON.stringify(widths))}catch(e){}};
 
 function setTool(t){commit();const again=tool===t;tool=t;const hd=document.querySelector('header');
   hd.classList.toggle('showopt',hd.classList.contains('mini')&&again&&!hd.classList.contains('showopt')&&t!=='move');
   if(hd.classList.contains('showopt')){setMenu(false);closePanels()}
-  $('optrow').hidden=t==='move'||(t==='erase'&&!hasTouch);
-  $('colors').hidden=$('size').hidden=t==='erase';document.querySelector('.mix').hidden=t==='erase';$('pentype').hidden=t!=='pen';$('penbox').hidden=!(hasTouch&&['pen','marker','erase'].includes(t));document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t));pages.forEach(touch);
+  $('optrow').hidden=t==='move';showWidth();$('straightbox').hidden=t!=='marker';
+  $('colors').hidden=$('palette').hidden=t==='erase';document.querySelector('.mix').hidden=t==='erase';$('pentype').hidden=t!=='pen';$('penbox').hidden=!(hasTouch&&['pen','marker','erase'].includes(t));document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t));pages.forEach(touch);
   say('')}
 const touch=p=>p.top.style.touchAction=(tool==='move'||tool==='text'||$('penonly').checked)?'auto':'none';
 const hasTouch=navigator.maxTouchPoints>0,drawing=()=>['pen','marker','erase'].includes(tool);
@@ -262,7 +314,52 @@ const headH=()=>{const h=document.querySelector('header');return h.classList.con
 function setMenu(open){$('menu').hidden=!open;$('menubtn').setAttribute('aria-expanded',open);$('menubtn').setAttribute('aria-pressed',open)}
 function closePanels(){$('panel').hidden=true;$('roles').setAttribute('aria-pressed',false);closeExtract();closeRotate()}
 $('menubtn').onclick=()=>{commit();document.querySelector('header').classList.remove('showopt');const open=$('menu').hidden&&$('panel').hidden&&$('xpanel').hidden&&$('rpanel').hidden;closePanels();setMenu(open)};
+// メニューの中の道具を押したら、メニューは閉じる（拡大・縮小は続けて押せるように残す）
+$('menu').addEventListener('click',e=>{const b=e.target.closest('.tb');if(b&&!['zin','zout'].includes(b.id))setMenu(false)});
 for(const id of['rotate','roles','extract','open','saveas'])$(id).addEventListener('click',()=>setMenu(false));
+
+// ---- ツールバーの配置（どれをバーに出し、どれをメニューに入れるか） ----
+const ITEMS=['move','text','pen','marker','erase','pagesbtn','undo','save','open','saveas','viewbtn','zout','zin','rotate','roles','extract'];
+const DEFAULT_BAR=ITEMS.slice(0,8);
+const itemEl=k=>document.querySelector('[data-tool="'+k+'"]')||$(k);
+const itemName=k=>itemEl(k).querySelector('span').textContent.replace('上書き','保存');
+let barItems=DEFAULT_BAR;
+try{const v=JSON.parse(localStorage.getItem('toolbar'));if(Array.isArray(v))barItems=[...new Set(v)].filter(k=>ITEMS.includes(k))}catch(e){}
+function arrange(){
+  const bar=$('bar'),gap=bar.querySelector('.gap'),menu=$('menu');
+  for(const k of barItems)bar.insertBefore(itemEl(k),gap);
+  for(const k of ITEMS)if(!barItems.includes(k))menu.insertBefore(itemEl(k),$('custom'));
+  placeBar();
+}
+$('custom').onclick=()=>{
+  setMenu(false);
+  const box=document.createElement('div'),card=document.createElement('div');box.className='ask';card.className='editor';card.setAttribute('role','dialog');
+  const render=()=>{
+    const title=document.createElement('p');title.textContent='チェックした道具がツールバーに、ほかはメニューに入ります。';
+    const list=document.createElement('div');list.className='list';
+    for(const k of[...barItems,...ITEMS.filter(k=>!barItems.includes(k))]){
+      const row=document.createElement('div'),label=document.createElement('label'),check=document.createElement('input'),at=barItems.indexOf(k);
+      check.type='checkbox';check.checked=at>=0;check.dataset.item=k;
+      check.onchange=()=>set(check.checked?[...barItems,k]:barItems.filter(x=>x!==k));
+      label.append(check,' '+itemName(k));row.append(label);
+      for(const[text,d,word]of[['↑',-1,'前へ'],['↓',1,'後ろへ']]){
+        const b=document.createElement('button');b.textContent=text;b.setAttribute('aria-label',itemName(k)+'を'+word);
+        b.disabled=at<0||at+d<0||at+d>=barItems.length;
+        b.onclick=()=>{const l=[...barItems];[l[at],l[at+d]]=[l[at+d],l[at]];set(l)};row.append(b)}
+      list.append(row);
+    }
+    const reset=document.createElement('button'),ok=document.createElement('button');
+    reset.textContent='最初の配置に戻す';reset.onclick=()=>set(DEFAULT_BAR);ok.textContent='完了';ok.className='primary';ok.onclick=()=>box.remove();
+    const top=card.querySelector('.list')?.scrollTop||0;card.replaceChildren(title,list,reset,ok);list.scrollTop=top;
+  };
+  const set=l=>{barItems=[...l];try{localStorage.setItem('toolbar',JSON.stringify(barItems))}catch(e){}arrange();render()};
+  render();box.append(card);document.body.append(box);
+};
+// 表示方法は、押して選ぶ
+$('viewbtn').onclick=async()=>{
+  const now=$('view').value,pick=await ask('表示方法',[...[...$('view').options].map(o=>[o.textContent,o.value,o.value===now?'primary':'']),['キャンセル',null]]);
+  if(pick&&pick!==now){$('view').value=pick;$('view').onchange()}
+};
 async function setMini(on){
   commit();const at=doc?visiblePage():0,hd=document.querySelector('header');
   setMenu(false);closePanels();hd.classList.toggle('mini',on);hd.classList.remove('showopt');document.body.classList.toggle('mini',on);
@@ -629,13 +726,14 @@ const snap=p=>({p:pages.indexOf(p),items:structuredClone(p.items),rot:p.rot});
 function remember(...ps){history.push(ps.map(snap));if(history.length>100)history.shift();$('undo').disabled=false;dirty=true;armed=null}
 $('undo').onclick=()=>{commit();const h=history.pop();if(!h)return;let turned=false;for(const s of h){const p=pages[s.p];turned||=p.rot!==s.rot;p.rot=s.rot;p.items=s.items;draw(p)}if(turned)build();$('undo').disabled=!history.length};
 
-function hit(p,x,y){
+function hit(p,x,y,rad){
+  const pad=rad??4;
   const c=p.top.getContext('2d');
   for(let i=p.items.length-1;i>=0;i--){const it=p.items[i];
     if(it.type==='text'){c.font=it.size+'px sans-serif';const L=it.text.split('\n'),w=Math.max(...L.map(l=>c.measureText(l).width));
       const a=-(it.rot||0)*Math.PI/180,dx=x-it.x,dy=y-it.y,u=dx*Math.cos(a)-dy*Math.sin(a),v=dx*Math.sin(a)+dy*Math.cos(a);
-      if(u>=-4&&u<=w+4&&v>=-4&&v<=L.length*it.size*1.3+4)return i}
-    else{const lim=it.w/2+6/p.s;
+      if(u>=-pad&&u<=w+pad&&v>=-pad&&v<=L.length*it.size*1.3+pad)return i}
+    else{const lim=it.w/2+(rad??6/p.s);
       for(let j=0;j<it.pts.length;j++){const[a,b]=it.pts[j],[d,e]=it.pts[j+1]||it.pts[j],dx=d-a,dy=e-b,t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));
         if(Math.hypot(x-a-t*dx,y-b-t*dy)<=lim)return i}}
   }
@@ -644,9 +742,17 @@ function hit(p,x,y){
 const pos=(p,e)=>{const b=p.top.getBoundingClientRect();return[(e.clientX-b.left)/p.s,(e.clientY-b.top)/p.s]};
 
 function bind(p){
-  let line=null,drag=null,last=null,active=null,erased=false;
-  const erase=(x,y)=>{const i=hit(p,x,y);if(i<0)return;if(!erased){remember(p);erased=true}p.items.splice(i,1);draw(p)};
-  const end=e=>{if(e.pointerId===active){line=drag=active=null}};
+  let line=null,drag=null,last=null,active=null,erased=false,from=null,ring=null;
+  // 消しゴムは通った所をすき間なく消す。大きさは丸で表示する
+  const erase=(x,y)=>{
+    const r=widths.erase/2/p.s,[a,b]=from||[x,y],n=Math.max(1,Math.ceil(Math.hypot(x-a,y-b)/r));from=[x,y];
+    if(!ring){ring=document.createElement('div');ring.className='ering';p.el.append(ring)}
+    Object.assign(ring.style,{width:widths.erase+'px',height:widths.erase+'px',left:x*p.s-widths.erase/2+'px',top:y*p.s-widths.erase/2+'px'});
+    let gone=false;
+    for(let k=1;k<=n;k++)for(let i;(i=hit(p,a+(x-a)*k/n,b+(y-b)*k/n,r))>=0;){if(!erased){remember(p);erased=true}p.items.splice(i,1);gone=true}
+    if(gone)draw(p);
+  };
+  const end=e=>{if(e.pointerId===active){line=drag=active=from=null;ring?.remove();ring=null}};
   p.top.addEventListener('pointerdown',e=>{
     if(e.button>0||!e.isPrimary)return;
     if(e.pointerType==='pen'&&!$('penonly').checked){$('penonly').checked=true;pages.forEach(touch)}
@@ -654,10 +760,10 @@ function bind(p){
     if(drawing()&&e.pointerType==='touch'&&$('penonly').checked)return;
     if(active!==null&&e.pointerType!=='pen')return;
     const[x,y]=pos(p,e);
-    if(tool==='pen'||tool==='marker'){e.preventDefault();remember(p);const k=+$('size').value;
-      const kind=tool==='pen'?$('pentype').value:'ball';
-      line={type:'line',marker:tool==='marker',kind,color,w:(tool==='marker'?MARK:PEN)[k]*(kind==='brush'?1.6:1),pts:[[x,y,1]]};last=e.timeStamp;p.items.push(line)}
-    else if(tool==='erase'){erased=false;erase(x,y)}
+    if(tool==='pen'||tool==='marker'){e.preventDefault();remember(p);
+      const kind=tool==='pen'?$('pentype').value:$('straight').checked?'straight':'ball';
+      line={type:'line',marker:tool==='marker',kind,color,w:widths[tool]*(kind==='brush'?1.6:1),pts:[[x,y,1]]};last=e.timeStamp;p.items.push(line)}
+    else if(tool==='erase'){erased=false;from=null;erase(x,y)}
     else if(tool==='move'){const it=p.items[hit(p,x,y)];if(it?.type!=='text')return;e.preventDefault();remember(p);const cur=p.items[p.items.indexOf(it)];drag={it:cur,dx:x-cur.x,dy:y-cur.y}}
     else return;
     active=e.pointerId;p.top.setPointerCapture(e.pointerId);draw(p);
@@ -667,7 +773,11 @@ function bind(p){
     if(tool==='erase')return erase(x,y);
     if(!line&&!drag)return;
     if(line){
-      if(line.kind==='straight'||line.kind==='wave')line.pts[1]=[x,y];
+      if(line.kind==='straight'||line.kind==='wave'){
+        let ex=x,ey=y;
+        // 蛍光ペンは、ほぼ横・ほぼ縦なら、まっすぐそろえる
+        if(line.marker){const[a,b]=line.pts[0];if(Math.abs(y-b)<Math.abs(x-a)*.14)ey=b;else if(Math.abs(x-a)<Math.abs(y-b)*.14)ex=a}
+        line.pts[1]=[ex,ey]}
       else{const prev=line.pts.at(-1);let f=1;
         if(line.kind==='brush'){
           // ペン入力は筆圧、指やマウスは速さ（速いほど細い）で太さを決める
@@ -686,7 +796,7 @@ function bind(p){
     if(tool!=='text')return;
     if(editing)return commit();
     const[x,y]=pos(p,e),found=p.items[hit(p,x,y)];
-    edit(p,found?.type==='text'?found:{type:'text',x,y:y-FONT[+$('size').value]/2,size:FONT[+$('size').value],color,text:''});
+    edit(p,found?.type==='text'?found:{type:'text',x,y:y-widths.text/2,size:widths.text,color,text:''});
   });
 }
 function edit(p,it){
@@ -1136,6 +1246,7 @@ async function exportPdf(only,label,as){
   return ok;
 }
 addEventListener('beforeunload',e=>{if(dirty&&!storeOk)e.preventDefault()});
+arrange();
 var restored=window.pdfjsLib&&window.PDFLib?restore():null;
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
