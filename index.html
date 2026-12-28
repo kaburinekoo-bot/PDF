@@ -114,14 +114,6 @@ input[type=color]{width:36px;height:32px;padding:2px;background:var(--bar);borde
 .note .nbar button{width:30px;height:32px;min-width:30px;min-height:32px;padding:0;background:#fff8;color:#111;border-color:transparent}
 .note .nbar button[aria-pressed=true]{background:var(--ac);color:#fff}
 .note .nbar .dot{border-radius:50%;border:2px solid #0006}
-.note .ninks{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:0 3px 3px}
-.note .ninks[hidden]{display:none}
-.note .ninks i{flex-basis:100%;height:0}
-.note .ninks button{min-width:30px;height:30px;min-height:30px;padding:0 4px;font-size:11px;background:#fff8;color:#111;border-color:transparent}
-.note .ninks button[aria-pressed=true]{background:var(--ac);color:#fff}
-.note .ninks button.ink{width:24px;min-width:24px;height:24px;min-height:24px;padding:0;border-radius:50%;border:2px solid #fff}
-.note .ninks button.ink[aria-pressed=true]{box-shadow:0 0 0 2px var(--ac)}
-.note .ninks button.ink[hidden]{display:none}
 .note .nbar{border-radius:6px 6px 0 0}
 .note .ncolors{display:flex;flex-wrap:wrap;gap:4px;padding:4px;max-width:220px}
 .note .paper{position:relative;overflow:hidden;margin:0 auto}
@@ -137,7 +129,6 @@ input[type=color]{width:36px;height:32px;padding:2px;background:var(--bar);borde
 .turn svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .turn.updown svg{transform:rotate(90deg)}
 .dog{position:absolute;top:0;z-index:2;width:52px;height:52px;min-width:52px;min-height:52px;padding:0;border:0;border-radius:0;background:transparent;pointer-events:none;-webkit-tap-highlight-color:transparent}
-body[data-mode=move] .dog{pointer-events:auto}
 .dog.l{left:0}.dog.r{right:0}
 .dog.on::after{content:'';position:absolute;top:0;width:34px;height:34px;filter:drop-shadow(0 2px 2px #0005)}
 .dog.r.on::after{right:0;background:linear-gradient(to bottom left,#e9ebee 50%,#f59e0b 50%)}
@@ -999,10 +990,19 @@ function bind(p){
       const b=below.getContext('2d');b.scale(p.s*p.r,p.s*p.r);paint(b,p.items.filter(i=>i!==line&&i.type!=='note'));paint(b,p.hits||[])}
     c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,p.top.width,p.top.height);c.drawImage(below,0,0);c.scale(p.s*p.r,p.s*p.r);paint(c,[line])};
   // 2本指で触れたら、指で書き始めた線は取り消して、拡大・縮小にする
-  p.cancelStroke=()=>{if(line){const at=p.items.indexOf(line);if(at>=0)p.items.splice(at,1);history.pop();$('undo').disabled=!history.length}
+  p.cancelStroke=()=>{tap=null;if(line){const at=p.items.indexOf(line);if(at>=0)p.items.splice(at,1);history.pop();$('undo').disabled=!history.length}
     cancelAnimationFrame(frame);frame=0;if(below)below.width=below.height=0;below=null;line=drag=active=from=null;ring?.remove();ring=null;if(p.under)draw(p)};
   const end=e=>{if(e.pointerId===active){const drew=line;cancelAnimationFrame(frame);frame=0;if(below)below.width=below.height=0;below=null;
     line=drag=active=from=null;ring?.remove();ring=null;if(drew)draw(p)}};
+  // 上の角を軽くタップすると折る。ペンシルで書いている間の接触は、書き込みにする
+  let tap=null,foldedAt=0;
+  p.top.addEventListener('pointerdown',e=>{
+    const r=p.el.getBoundingClientRect(),x=e.clientX-r.left,side=e.clientY-r.top>56?'':x<=56?'l':x>=r.width-56?'r':'';
+    tap=side&&e.isPrimary&&e.button<=0&&!(e.pointerType==='pen'&&drawing())?{id:e.pointerId,side,x:e.clientX,y:e.clientY,t:e.timeStamp}:null});
+  p.top.addEventListener('pointerup',e=>{const t=tap;tap=null;
+    if(!t||t.id!==e.pointerId||e.timeStamp-t.t>700||Math.hypot(e.clientX-t.x,e.clientY-t.y)>12)return;
+    p.cancelStroke();foldedAt=Date.now();commit();setFold(p,t.side)});
+  p.top.addEventListener('pointercancel',()=>tap=null);
   p.top.addEventListener('pointerdown',e=>{
     if(e.button>0||!e.isPrimary)return;
     if(e.pointerType==='pen'&&!$('penonly').checked){$('penonly').checked=true;pages.forEach(touch)}
@@ -1048,6 +1048,7 @@ function bind(p){
   // iPadのSafari：ペンシルの接触だけスクロールを止める
   for(const type of['touchstart','touchmove'])p.top.addEventListener(type,e=>{if(drawing()&&[...e.changedTouches].some(t=>t.touchType==='stylus'))e.preventDefault()},{passive:false});
   p.top.addEventListener('click',e=>{
+    if(Date.now()-foldedAt<600)return;
     if(tool==='note')return addNote(p,...pos(p,e));
     if(tool!=='text')return;
     if(editing)return commit();
@@ -1092,7 +1093,7 @@ function addNote(p,x,y){
   commit();remember(p);
   const w=NOTE_W/p.s,pw=p.w/p.s,ph=p.h/p.s;
   const it={type:'note',u:1/p.s,h:NOTE_H/p.s,x:Math.max(0,Math.min(x,pw-w)),y:Math.max(0,Math.min(y,ph-w)),w,color:noteColor,alpha:noteAlpha,text:'',ink:[],open:true,v:false};
-  p.items.push(it);draw(p);
+  p.items.push(it);draw(p);setTool('pen');
 }
 // 縦書きの行は、入る字数で折り返す
 function noteLines(c,it){
@@ -1106,21 +1107,15 @@ function noteLines(c,it){
   }
   return out;
 }
-function inkPath(c,line){c.save();c.strokeStyle=line.color;c.lineWidth=line.w;c.lineCap=c.lineJoin='round';stroke(c,line);c.restore()}
-// 付箋は手書き専用。道具は付箋の中で選ぶ（上のツールバーが「消す」のときは消す）
-const NOTE_PENS=[['pencil','鉛筆'],['ball','ペン'],['crayon','クレヨン'],['erase','消す']],NOTE_INKS=[['黒','#111111'],['赤','#d92d20'],['青','#175cd3'],['緑','#067647']];
-const NOTE_WIDTHS=[['細',1.5],['中',3],['太',6]];
-let noteInk={tool:'pencil',color:'#111111',w:1};
-try{Object.assign(noteInk,JSON.parse(localStorage.getItem('noteink'))||{})}catch(e){}
-const inkPast=new WeakMap;
-const keepInk=it=>{const a=inkPast.get(it)||[];a.push(structuredClone({ink:it.ink,text:it.text}));if(a.length>50)a.shift();inkPast.set(it,a)};
+function inkPath(c,line){paint(c,[{...line,type:'line'}])}
+// 付箋は手書き専用。ページと同じように、上のツールバーの道具・色・太さで書く
 // 点 (x,y) から半径 r 以内を通る線か
 const nearInk=(l,x,y,r)=>l.pts.some(([a,b],j)=>{const[d,e]=l.pts[j+1]||l.pts[j],dx=d-a,dy=e-b,t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-a-t*dx,y-b-t*dy)<=r+l.w/2})
 // 付箋の地の透け具合。書いた線は透かさない
 const NOTE_ALPHAS=[['不透明',1],['半透明',.65],['透明',.3]];
 const noteTint=(it,min=0)=>it.color+Math.round(Math.max(min,it.alpha??1)*255).toString(16).padStart(2,'0');
 let noteAlpha=1;
-function noteBg(el,it){el.querySelectorAll('.nbar,.ninks,.ncolors').forEach(x=>x.style.background=it.color);el.querySelector('.paper').style.background=noteTint(it)}
+function noteBg(el,it){el.querySelectorAll('.nbar,.ncolors').forEach(x=>x.style.background=it.color);el.querySelector('.paper').style.background=noteTint(it)}
 try{const a=+localStorage.getItem('notealpha');if(a>0&&a<=1)noteAlpha=a}catch(e){}
 // 以前にキーボードで打った文字を描き、文字の入っている範囲を返す
 function noteText(c,it){
@@ -1157,7 +1152,7 @@ function place(p,it,el){
   const{u,W,H}=noteSize(it),k=u*p.s;
   if(it.open){
     const paper=el.querySelector('.paper'),body=el.querySelector('.body');
-    paper.style.width=W*k+'px';const wide=190;paper.style.height=H*k+'px';Object.assign(body.style,{width:W+'px',height:H+'px',transform:'scale('+k+')'});el.style.width=Math.max(wide,W*k)+'px';
+    paper.style.width=W*k+'px';const wide=140;paper.style.height=H*k+'px';Object.assign(body.style,{width:W+'px',height:H+'px',transform:'scale('+k+')'});el.style.width=Math.max(wide,W*k)+'px';
     // ページからはみ出さない位置に出す
     el.style.left=Math.max(0,Math.min(it.x*p.s-paper.offsetLeft,p.w-el.offsetWidth))+'px';
     el.style.top=Math.max(0,Math.min(it.y*p.s-paper.offsetTop,p.h-el.offsetHeight))+'px';
@@ -1198,46 +1193,39 @@ function noteEl(p,it){
   const level=()=>Math.max(0,NOTE_ALPHAS.findIndex(a=>a[1]===(it.alpha??1)));
   const see=btn('◐','透け具合を変える（今は'+NOTE_ALPHAS[level()][0]+'）',()=>change(()=>{const[name,a]=NOTE_ALPHAS[(level()+1)%NOTE_ALPHAS.length];it.alpha=noteAlpha=a;
     try{localStorage.setItem('notealpha',a)}catch(e){}noteBg(el,it);see.setAttribute('aria-label','透け具合を変える（今は'+name+'）')}));
-  btn('↶','手書きを1つ戻す',()=>{const past=inkPast.get(it);if(past?.length)change(()=>Object.assign(it,past.pop()));else if(it.ink.length)change(()=>it.ink.pop())});
   btn('×','付箋をはがす',async()=>{if((it.text||it.ink.length)&&!await ask('この付箋をはがしますか？',[['はがす','yes','danger'],['キャンセル',null]]))return;
     const at=p.items.indexOf(it);if(at>=0)change(()=>p.items.splice(at,1))});
   colors.append(...noteSwatches(it.color,v=>{colors.hidden=true;change(()=>{it.color=v;dot.style.background=v;noteBg(el,it)});setNoteColor(v)}));
-  const inks=document.createElement('div');inks.className='ninks';
-  const pick=(text,label,key,value,style)=>{const x=document.createElement('button');x.textContent=text;x.setAttribute('aria-label',label);x.dataset.key=key;x.dataset.value=value;if(style)Object.assign(x.style,style);
-    x.onclick=()=>{if(key==='tool'&&tool==='erase'&&value!=='erase')setTool('move');noteInk[key]=key==='w'?(noteInk.w+1)%NOTE_WIDTHS.length:value;try{localStorage.setItem('noteink',JSON.stringify(noteInk))}catch(e){}
-      pages.forEach(q=>q.notes?.forEach(n=>n.mode?.()))};inks.append(x)};
-  for(const[v,label]of NOTE_PENS)pick(label,label,'tool',v);
-  inks.append(document.createElement('i')); // ここで折り返す
-  for(const[label,v]of NOTE_INKS)pick('',label,'color',v,{background:v});
-  pick('','手書きの太さ','w','');
-  const mode=()=>{
-    for(const x of inks.querySelectorAll('button')){const{key,value}=x.dataset,now=key==='tool'&&tool==='erase'?'erase':noteInk[key];
-      if(key==='w')x.textContent=NOTE_WIDTHS[noteInk.w][0];else x.setAttribute('aria-pressed',now===value);
-      if(key==='color'){x.className='ink';x.hidden=now==='erase'||(tool==='erase')}}};
+  // 「ペン」「蛍光」「修正」「消す」を選んでいるときだけ、付箋に書ける
+  const mode=()=>c.classList.toggle('on',drawing());
   el.mode=mode;
-  c.className='on';c.setAttribute('aria-label','付箋の手書き欄');
-  let line=null,rubbing=false,kept2=false,active=null;
+  c.setAttribute('aria-label','付箋の手書き欄');
+  let line=null,rubbing=false,kept=false,active=null;
   const at=e=>{const r=c.getBoundingClientRect(),{W,H}=noteSize(it);return[(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H]};
   // 消しゴムは、触れた線を1本ずつ消す
   const rub=e=>{const[x,y]=at(e),r=widths.erase/2/(noteSize(it).u*p.s),rest=it.ink.filter(l=>!nearInk(l,x,y,r)),box=noteText(c.getContext('2d'),it),
       wipe=box&&x>=box[0]-r&&x<=box[2]+r&&y>=box[1]-r&&y<=box[3]+r;
-    if(rest.length!==it.ink.length||wipe){if(!kept2){remember(p);keepInk(it);kept2=true}it.ink=rest;if(wipe)it.text=''}
+    if(rest.length!==it.ink.length||wipe){if(!kept){remember(p);kept=true}it.ink=rest;if(wipe)it.text=''}
     paintInk(el,it)};
-  c.addEventListener('pointerdown',e=>{if(e.button>0||!e.isPrimary)return;
+  c.addEventListener('pointerdown',e=>{if(e.button>0||!e.isPrimary||!drawing())return;
     if(e.pointerType==='pen'&&!$('penonly').checked){$('penonly').checked=true;pages.forEach(touch)}
     // ペンシルを使うときは、手のひらや指では書かない
     if(e.pointerType==='touch'&&$('penonly').checked)return;
     if(active!==null&&e.pointerType!=='pen')return;
     e.preventDefault();active=e.pointerId;c.setPointerCapture(e.pointerId);
-    if(tool==='erase'||noteInk.tool==='erase'){rubbing=true;kept2=false;return rub(e)}
-    remember(p);keepInk(it);
-    const kind=noteInk.tool;
-    line={kind,color:noteInk.color,w:NOTE_WIDTHS[noteInk.w][1],pts:[[...at(e),...(GRAIN[kind]?touchOf(e,kind,0):[1])]]};
+    if(tool==='erase'){rubbing=true;kept=false;return rub(e)}
+    remember(p);
+    const kind=tool==='pen'?$('pentype').value:$('straight').checked?'straight':'ball';
+    line={kind,marker:tool==='marker',tape:tool==='white',color:tool==='white'?'#ffffff':color,w:widths[tool]/noteSize(it).u,pts:[[...at(e),...(GRAIN[kind]?touchOf(e,kind,0):[1])]]};
     it.ink.push(line);paintInk(el,it)});
   c.addEventListener('pointermove',e=>{if(e.pointerId!==active)return;if(rubbing)return rub(e);if(!line)return;
-    const prev=line.pts.at(-1),rest=GRAIN[line.kind]?touchOf(e,line.kind,0).map((v,i)=>(prev[i+2]??v)*.55+v*.45):[1];line.pts.push([...at(e),...rest]);
+    if(line.kind==='straight'||line.kind==='wave'){
+      let[x,y]=at(e);
+      if(line.marker||line.tape){const[a,b]=line.pts[0];if(Math.abs(y-b)<Math.abs(x-a)*.14)y=b;else if(Math.abs(x-a)<Math.abs(y-b)*.14)x=a}
+      line.pts[1]=[x,y]}
+    else{const prev=line.pts.at(-1),rest=GRAIN[line.kind]?touchOf(e,line.kind,0).map((v,i)=>(prev[i+2]??v)*.55+v*.45):[1];line.pts.push([...at(e),...rest])}
     paintInk(el,it)});
-  for(const type of['pointerup','pointercancel'])c.addEventListener(type,e=>{if(e.pointerId!==active)return;const drew=line||(rubbing&&kept2);line=null;rubbing=false;active=null;if(drew)draw(p)});
+  for(const type of['pointerup','pointercancel'])c.addEventListener(type,e=>{if(e.pointerId!==active)return;const drew=line||(rubbing&&kept);line=null;rubbing=false;active=null;if(drew)draw(p)});
   for(const type of['touchstart','touchmove'])c.addEventListener(type,e=>e.preventDefault(),{passive:false});
   // 右下のつまみを引くと、大きさが変わる
   const grow=document.createElement('button');grow.className='grow';grow.setAttribute('aria-label','付箋の大きさを変える');
@@ -1251,7 +1239,7 @@ function noteEl(p,it){
     const up=()=>{for(const[t,f]of[['pointermove',move],['pointerup',up],['pointercancel',up]])grow.removeEventListener(t,f);if(changed)draw(p)};
     for(const[t,f]of[['pointermove',move],['pointerup',up],['pointercancel',up]])grow.addEventListener(t,f);
   });
-  body.append(c);paper.append(body);el.append(bar,inks,colors,paper,grow);noteBg(el,it);
+  body.append(c);paper.append(body);el.append(bar,colors,paper,grow);noteBg(el,it);
   dragNote(p,it,bar,el);mode();
   return el;
 }
