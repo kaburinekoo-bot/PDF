@@ -107,10 +107,9 @@ input[type=color]{width:36px;height:32px;padding:2px;background:var(--bar);borde
 .editor>button{flex:none}
 .width{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px}
 .width[hidden]{display:none}
-#linestyle{display:inline-flex;gap:4px}
+#linestyle{display:inline-flex;gap:12px}
 #linestyle[hidden]{display:none}
-#linestyle button{min-height:40px}
-#linestyle button[aria-pressed=true]{background:var(--ac);color:#fff}
+#linestyle label{display:inline-flex;align-items:center;gap:4px;min-height:40px;white-space:nowrap}
 .width button{width:44px;min-height:44px;padding:0;font-size:22px;line-height:1;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .width input[type=number]{box-sizing:border-box;width:4.6em;min-height:44px;font:inherit;font-size:16px;text-align:center;color:inherit;background:var(--bar);border:1px solid var(--line);border-radius:8px;appearance:textfield;-moz-appearance:textfield}
 .width input::-webkit-inner-spin-button{-webkit-appearance:none}
@@ -378,7 +377,7 @@ $('palette').onclick=()=>{
 if(!palette.includes(color))color=palette[0];
 renderSwatches();
 // 線の形は、ペンの種類ごとに覚える
-const LINE_STYLES=[['free','自由'],['straight','直線'],['dash','点線'],['wave','波線']];
+const LINE_STYLES=[['straight','直線'],['dash','点線'],['wave','波線']]; // どれにもチェックがなければ、自由に書く
 let lineStyles={};
 try{
   const saved=localStorage.getItem('pentype')||'pencil';$('pentype').value=saved;
@@ -388,8 +387,8 @@ try{
   $('straight').checked=localStorage.getItem('straight')!=='0'}catch(e){}
 const lineStyle=()=>lineStyles[$('pentype').value]||'free';
 function showStyles(){
-  $('linestyle').replaceChildren(...LINE_STYLES.map(([k,name])=>{const b=document.createElement('button');b.textContent=name;b.dataset.style=k;b.setAttribute('aria-pressed',k===lineStyle());
-    b.onclick=()=>{lineStyles[$('pentype').value]=k;try{localStorage.setItem('linestyle',JSON.stringify(lineStyles));localStorage.setItem('pentype',$('pentype').value)}catch(e){}showStyles()};return b}));
+  $('linestyle').replaceChildren(...LINE_STYLES.map(([k,name])=>{const label=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.dataset.style=k;c.checked=k===lineStyle();
+    c.onchange=()=>{lineStyles[$('pentype').value]=c.checked?k:'free';try{localStorage.setItem('linestyle',JSON.stringify(lineStyles));localStorage.setItem('pentype',$('pentype').value)}catch(e){}showStyles()};label.append(c,' '+name);return label}));
 }
 showStyles();
 $('pentype').onchange=()=>{try{localStorage.setItem('pentype',$('pentype').value)}catch(e){}showStyles()};
@@ -426,16 +425,17 @@ for(const[id,d]of[['sizedown',-.5],['sizeup',.5]]){
   b.onclick=e=>{if(!e.detail)step()};
 }
 
+let optClosed=false; // 選んでいる道具のアイコンをもう一度押すと、設定の行を閉じる
 function setTool(t){commit();const again=tool===t;tool=t;document.body.dataset.mode=t;pages.forEach(q=>q.notes?.forEach(n=>n.mode?.()));const hd=document.querySelector('header');
   hd.classList.toggle('showopt',hd.classList.contains('mini')&&again&&!hd.classList.contains('showopt')&&t!=='move');
   if(hd.classList.contains('showopt')){setMenu(false);closePanels()}
-  $('optrow').hidden=t==='move';showWidth();$('straightbox').hidden=t!=='marker'&&t!=='white';$('vbox').hidden=t!=='text'&&t!=='note';$('ncolors').hidden=$('nshapes').hidden=t!=='note';$('size').parentElement.hidden=t==='note';
+  $('optrow').hidden=t==='move'||optClosed&&!hd.classList.contains('mini');showWidth();$('straightbox').hidden=t!=='marker'&&t!=='white';$('vbox').hidden=t!=='text'&&t!=='note';$('ncolors').hidden=$('nshapes').hidden=t!=='note';$('size').parentElement.hidden=t==='note';
   $('colors').hidden=$('palette').hidden=document.querySelector('.mix').hidden=t==='erase'||t==='white'||t==='note';$('pentype').hidden=$('linestyle').hidden=t!=='pen';$('penbox').hidden=!(hasTouch&&['pen','marker','white','erase'].includes(t));document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t));pages.forEach(touch);
   say('')}
 const touch=p=>p.top.style.touchAction=(tool==='move'||tool==='text'||tool==='note'||$('penonly').checked)?'pan-x pan-y':'none';
 const hasTouch=navigator.maxTouchPoints>0,drawing=()=>['pen','marker','white','erase'].includes(tool);
 $('penonly').onchange=()=>pages.forEach(touch);
-document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{const t=b.dataset.tool;optClosed=t===tool&&!document.querySelector('header').classList.contains('mini')&&!optClosed;setTool(t)});
 
 $('open').onclick=$('open2').onclick=()=>$('file').click();
 // ---- メニューと、ツールバーをたたむ表示 ----
@@ -929,12 +929,26 @@ function placeTurn(){
   for(const id of['turnL','turnR']){
     const b=$(id),left=id==='turnL',next=scroll?!left:(left===(mode==='rtl'));
     b.hidden=!(turnOn||locked)||!doc;b.classList.toggle('updown',scroll);b.setAttribute('aria-label',next?'次のページへ':'前のページへ');
-    const half=28,clamp=(v,max)=>Math.max(half+4,Math.min(max-half-4,v));
-    b.style.left=clamp(turnPos[id].x*innerWidth,innerWidth)-half+'px';b.style.top=clamp(turnPos[id].y*innerHeight,innerHeight)-half+'px';
   }
+  moveTurn();
   $('turnbtn').setAttribute('aria-pressed',turnOn);
   if(turnOn||locked)$('nav').hidden=true;
 }
+// ツールバーに重なるときは、表示する位置だけをずらす（覚えている位置は変えないので、たためば元に戻る）
+function moveTurn(){
+  const hd=document.querySelector('header'),r=hd.getBoundingClientRect(),mini=hd.classList.contains('mini'),side=hd.dataset.side,half=28,gap=6;
+  const clamp=(v,max)=>Math.max(half+4,Math.min(max-half-4,v));
+  const at=['turnL','turnR'].map(id=>{let x=clamp(turnPos[id].x*innerWidth,innerWidth),y=clamp(turnPos[id].y*innerHeight,innerHeight);
+    if(!mini)y=clamp(Math.max(y,r.bottom+half+gap),innerHeight);
+    else if(x+half>r.left&&x-half<r.right&&y+half>r.top&&y-half<r.bottom){
+      if(side==='left')x=r.right+half+gap;else if(side==='right')x=r.left-half-gap;else if(side==='bottom')y=r.top-half-gap;else y=r.bottom+half+gap}
+    return{id,x,y}});
+  // ずらした結果、2つが重なったら下にあった方をさらに下げる
+  const[a,b]=at;
+  if(Math.hypot(a.x-b.x,a.y-b.y)<half*2){const[hi,lo]=turnPos.turnL.y<=turnPos.turnR.y?[a,b]:[b,a];lo.y=clamp(hi.y+half*2+gap,innerHeight)}
+  for(const{id,x,y}of at){$(id).style.left=x-half+'px';$(id).style.top=y-half+'px'}
+}
+{const hd=document.querySelector('header');new ResizeObserver(moveTurn).observe(hd);new MutationObserver(moveTurn).observe(hd,{attributes:true})}
 function step(id){
   if(!doc)return;commit();
   const mode=$('view').value,left=id==='turnL';
@@ -951,7 +965,8 @@ for(const id of['turnL','turnR']){
   b.addEventListener('pointerdown',e=>{
     if(e.button>0)return;e.preventDefault();
     const x0=e.clientX,y0=e.clientY;let moved=false;b.setPointerCapture(e.pointerId);
-    const move=m=>{if(!moved&&Math.hypot(m.clientX-x0,m.clientY-y0)<10)return;moved=true;turnPos[id]={x:m.clientX/innerWidth,y:m.clientY/innerHeight};placeTurn()};
+    const move=m=>{if(!moved&&Math.hypot(m.clientX-x0,m.clientY-y0)<10)return;moved=true;turnPos[id]={x:m.clientX/innerWidth,y:m.clientY/innerHeight};placeTurn();
+      turnPos[id]={x:(b.offsetLeft+28)/innerWidth,y:(b.offsetTop+28)/innerHeight}}; // 引いている間は、見えている位置を覚える
     const up=u=>{for(const[t,f]of[['pointermove',move],['pointerup',up],['pointercancel',up]])b.removeEventListener(t,f);
       if(moved){try{localStorage.setItem('turnpos',JSON.stringify(turnPos))}catch(x){}}else if(u.type==='pointerup')step(id)};
     for(const[t,f]of[['pointermove',move],['pointerup',up],['pointercancel',up]])b.addEventListener(t,f);
