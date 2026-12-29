@@ -107,6 +107,10 @@ input[type=color]{width:36px;height:32px;padding:2px;background:var(--bar);borde
 .editor>button{flex:none}
 .width{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px}
 .width[hidden]{display:none}
+#linestyle{display:inline-flex;gap:4px}
+#linestyle[hidden]{display:none}
+#linestyle button{min-height:40px}
+#linestyle button[aria-pressed=true]{background:var(--ac);color:#fff}
 .width button{width:44px;min-height:44px;padding:0;font-size:22px;line-height:1;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .width input[type=number]{box-sizing:border-box;width:4.6em;min-height:44px;font:inherit;font-size:16px;text-align:center;color:inherit;background:var(--bar);border:1px solid var(--line);border-radius:8px;appearance:textfield;-moz-appearance:textfield}
 .width input::-webkit-inner-spin-button{-webkit-appearance:none}
@@ -174,6 +178,13 @@ input[type=color]{width:36px;height:32px;padding:2px;background:var(--bar);borde
 .editor .zone .item .drag{width:44px;flex:none}
 .editor .zone .item.dragging{border-color:var(--ac);box-shadow:0 4px 12px #0004;background:var(--ac);color:#fff}
 .editor .zone .item.dragging .drag{color:#fff}
+#lockbtn{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#lockbtn .lock-shut,#lockbtn[aria-pressed=true] .lock-open{display:none}
+#lockbtn[aria-pressed=true] .lock-shut{display:inline}
+#lockbtn#lockbtn[aria-pressed=true]{background:#d92d20;border-color:#d92d20;color:#fff}
+html:has(body.locked),body.locked{overscroll-behavior:none}
+body.locked main,body.locked main *{touch-action:none!important}
+body.locked::after{content:'';position:fixed;inset:0;border:4px solid #d92d20;pointer-events:none;z-index:2147483646}
 </style>
 <header>
   <input id="file" type="file" accept="application/pdf,.pdf" multiple hidden>
@@ -191,11 +202,13 @@ input[type=color]{width:36px;height:32px;padding:2px;background:var(--bar);borde
     <button class="tb" id="undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L4 10l5 5M4 10h10a6 6 0 010 12h-2"/></svg><span>戻す</span></button>
     <span class="gap"></span>
     <button class="tb" id="save" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span>保存</span></button>
+    <button class="tb" id="lockbtn" aria-pressed="false" aria-label="画面をロックする"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6z"/><path class="lock-open" d="M9 11V7a3.5 3.5 0 0 1 7-.5"/><path class="lock-shut" d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg><span id="locklabel">ロック</span></button>
     <button class="tb" id="menubtn" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>メニュー</span></button>
     <button class="tb" id="mini" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14"/><path class="fold-up" d="M6 17l6-6 6 6"/><path class="fold-down" d="M6 11l6 6 6-6"/></svg><span><b id="minilabel">たたむ</b></span></button>
   </div>
   <div id="optrow" hidden>
-  <select id="pentype" aria-label="ペンの種類" hidden><option value="pencil">鉛筆</option><option value="ball">ボールペン</option><option value="crayon">クレヨン</option><option value="dash">点線</option><option value="straight">直線</option><option value="wave">波線</option></select>
+  <select id="pentype" aria-label="ペンの種類" hidden><option value="pencil">鉛筆</option><option value="ball">ボールペン</option><option value="crayon">クレヨン</option></select>
+  <span id="linestyle" role="group" aria-label="線の形" hidden></span>
   <label id="straightbox" hidden><input type="checkbox" id="straight" checked> 直線</label>
   <label id="vbox" hidden><input type="checkbox" id="vtext"> 縦書き</label>
   <span id="ncolors" hidden></span>
@@ -364,8 +377,22 @@ $('palette').onclick=()=>{
 };
 if(!palette.includes(color))color=palette[0];
 renderSwatches();
-try{$('pentype').value=localStorage.getItem('pentype')||'pencil';if(!$('pentype').value)$('pentype').value='pencil';$('straight').checked=localStorage.getItem('straight')!=='0'}catch(e){}
-$('pentype').onchange=()=>{try{localStorage.setItem('pentype',$('pentype').value)}catch(e){}};
+// 線の形は、ペンの種類ごとに覚える
+const LINE_STYLES=[['free','自由'],['straight','直線'],['dash','点線'],['wave','波線']];
+let lineStyles={};
+try{
+  const saved=localStorage.getItem('pentype')||'pencil';$('pentype').value=saved;
+  const v=JSON.parse(localStorage.getItem('linestyle'));if(v&&typeof v==='object')lineStyles=v;
+  // 以前ペンの種類にあった直線・点線・波線は、ボールペンの線の形にする
+  if(!$('pentype').value){$('pentype').value=['dash','straight','wave'].includes(saved)?'ball':'pencil';if($('pentype').value==='ball')lineStyles.ball=saved}
+  $('straight').checked=localStorage.getItem('straight')!=='0'}catch(e){}
+const lineStyle=()=>lineStyles[$('pentype').value]||'free';
+function showStyles(){
+  $('linestyle').replaceChildren(...LINE_STYLES.map(([k,name])=>{const b=document.createElement('button');b.textContent=name;b.dataset.style=k;b.setAttribute('aria-pressed',k===lineStyle());
+    b.onclick=()=>{lineStyles[$('pentype').value]=k;try{localStorage.setItem('linestyle',JSON.stringify(lineStyles));localStorage.setItem('pentype',$('pentype').value)}catch(e){}showStyles()};return b}));
+}
+showStyles();
+$('pentype').onchange=()=>{try{localStorage.setItem('pentype',$('pentype').value)}catch(e){}showStyles()};
 try{$('vtext').checked=localStorage.getItem('vtext')==='1'}catch(e){}
 $('vtext').onchange=()=>{try{localStorage.setItem('vtext',$('vtext').checked?'1':'0')}catch(e){}};
 $('straight').onchange=()=>{try{localStorage.setItem('straight',$('straight').checked?'1':'0')}catch(e){}};
@@ -403,7 +430,7 @@ function setTool(t){commit();const again=tool===t;tool=t;document.body.dataset.m
   hd.classList.toggle('showopt',hd.classList.contains('mini')&&again&&!hd.classList.contains('showopt')&&t!=='move');
   if(hd.classList.contains('showopt')){setMenu(false);closePanels()}
   $('optrow').hidden=t==='move';showWidth();$('straightbox').hidden=t!=='marker'&&t!=='white';$('vbox').hidden=t!=='text'&&t!=='note';$('ncolors').hidden=$('nshapes').hidden=t!=='note';$('size').parentElement.hidden=t==='note';
-  $('colors').hidden=$('palette').hidden=document.querySelector('.mix').hidden=t==='erase'||t==='white'||t==='note';$('pentype').hidden=t!=='pen';$('penbox').hidden=!(hasTouch&&['pen','marker','white','erase'].includes(t));document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t));pages.forEach(touch);
+  $('colors').hidden=$('palette').hidden=document.querySelector('.mix').hidden=t==='erase'||t==='white'||t==='note';$('pentype').hidden=$('linestyle').hidden=t!=='pen';$('penbox').hidden=!(hasTouch&&['pen','marker','white','erase'].includes(t));document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t));pages.forEach(touch);
   say('')}
 const touch=p=>p.top.style.touchAction=(tool==='move'||tool==='text'||tool==='note'||$('penonly').checked)?'pan-x pan-y':'none';
 const hasTouch=navigator.maxTouchPoints>0,drawing=()=>['pen','marker','white','erase'].includes(tool);
@@ -429,15 +456,16 @@ $('menu').addEventListener('click',e=>{const b=e.target.closest('.tb');if(b&&!['
 for(const id of['rotate','roles','extract','open','saveas'])$(id).addEventListener('click',()=>setMenu(false));
 
 // ---- ツールバーの配置（どれをバーに出し、どれをメニューに入れるか） ----
-const ITEMS=['move','text','pen','marker','white','note','erase','pagesbtn','undo','save','open','saveas','viewbtn','zout','zin','rotate','roles','extract','turnbtn'];
-const DEFAULT_BAR=ITEMS.slice(0,10);
+const ITEMS=['move','text','pen','marker','white','note','erase','pagesbtn','undo','save','lockbtn','open','saveas','viewbtn','zout','zin','rotate','roles','extract','turnbtn'];
+const DEFAULT_BAR=ITEMS.slice(0,11);
 const itemEl=k=>document.querySelector('[data-tool="'+k+'"]')||$(k);
-const itemName=k=>itemEl(k).querySelector('span').textContent.replace('上書き','保存');
+const itemName=k=>itemEl(k).querySelector('span').textContent.replace('上書き','保存').replace('ロック中','ロック');
 let barItems=DEFAULT_BAR;
 try{const v=JSON.parse(localStorage.getItem('toolbar'));if(Array.isArray(v)){barItems=[...new Set(v)].filter(k=>ITEMS.includes(k));
   if(!localStorage.getItem('tb-white')&&!barItems.includes('white'))barItems.splice(barItems.indexOf('marker')+1||barItems.length,0,'white');
   if(!localStorage.getItem('tb-note')&&!barItems.includes('note'))barItems.splice(barItems.indexOf('white')+1||barItems.length,0,'note')}
-  localStorage.setItem('tb-white','1');localStorage.setItem('tb-note','1')}catch(e){}
+  if(!localStorage.getItem('tb-lock')&&!barItems.includes('lockbtn'))barItems.push('lockbtn');
+  localStorage.setItem('tb-white','1');localStorage.setItem('tb-note','1');localStorage.setItem('tb-lock','1')}catch(e){}
 // メニューの中の並び順。まだ記録のない道具は後ろに足す
 let menuItems=[];
 try{const v=JSON.parse(localStorage.getItem('menuorder'));if(Array.isArray(v))menuItems=v}catch(e){}
@@ -452,6 +480,8 @@ function arrange(){
   for(const k of barItems)bar.insertBefore(itemEl(k),gap);
   for(const k of[...menuItems,...offItems])menu.insertBefore(itemEl(k),$('custom'));
   for(const k of ITEMS)itemEl(k).classList.toggle('off',offItems.includes(k));
+  // ロック中は、置き場所にかかわらずツールバーに出して、解除できるようにする
+  if(locked){$('lockbtn').classList.remove('off');if(!barItems.includes('lockbtn'))bar.insertBefore($('lockbtn'),$('menubtn'))}
   placeBar();
 }
 $('custom').onclick=()=>{
@@ -525,6 +555,35 @@ async function setMini(on){
   if(!doc)return;current=at;await build();
   if($('view').value==='scroll')pages[at]?.el.scrollIntoView({block:'start'});
 }
+// ---- ロック ----
+// 指を滑らせても画面が動かないようにして、閉じる操作も受けつけない。解除は長押し
+let locked=false;
+function setLock(on){
+  locked=on;document.body.classList.toggle('locked',on);
+  $('lockbtn').setAttribute('aria-pressed',on);$('lockbtn').setAttribute('aria-label',on?'ロック中。長押しで解除':'画面をロックする');$('locklabel').textContent=on?'ロック中':'ロック';
+  try{localStorage.setItem('lock',on?'1':'0')}catch(e){}
+  // 戻るスワイプ用に、履歴を1つ足しておく
+  try{if(on){if(!window.history.state?.lock)window.history.pushState({lock:1},'')}else if(window.history.state?.lock)window.history.back()}catch(e){}
+  arrange();placeTurn();
+}
+{const b=$('lockbtn');let timer=0,held=false;
+  const stop=()=>{clearTimeout(timer);timer=0};
+  b.onpointerdown=e=>{if(e.button)return;held=false;stop();if(locked)timer=setTimeout(()=>{held=true;setLock(false);say('ロックを解除しました')},600)};
+  b.onpointerup=b.onpointerleave=b.onpointercancel=stop;b.oncontextmenu=e=>e.preventDefault();
+  b.onclick=e=>{if(held){held=false;return}
+    if(!locked){setLock(true);say('ロックしました。解除はロックボタンの長押しです')}
+    else if(!e.detail){setLock(false)}else say('解除するには、ロックボタンを長押ししてください')};
+}
+addEventListener('popstate',()=>{if(locked)try{window.history.pushState({lock:1},'')}catch(e){}}); // 「history」はこのアプリでは元に戻す履歴の名前
+// ロック中に指でなぞっても動かさない。開いている一覧やメニューの中は、動かせる
+document.addEventListener('touchmove',e=>{
+  if(!locked)return;
+  for(let el=e.target;el&&el!==document.body&&el.tagName!=='MAIN';el=el.parentElement){
+    if(el.type==='range')return;
+    if(!el.classList.contains('spread')&&el.id!=='pages'&&el.scrollHeight>el.clientHeight+1&&/auto|scroll/.test(getComputedStyle(el).overflowY))return;
+  }
+  e.preventDefault();
+},{passive:false,capture:true});
 $('mini').onclick=()=>{const on=!document.body.classList.contains('mini');if(isTouch)fullscreen(on);setMini(on)};
 // たたんだバーは、画面の上下左右の好きなところに置ける
 let barPos={side:'left',at:.5};
@@ -734,6 +793,7 @@ async function addFiles(list){
 }
 // 保存していない書き込みがあるタブは、保存するか破棄するかを聞いてから閉じる
 async function closeTab(id){
+  if(locked)return say('ロック中は閉じられません。ロックボタンを長押しすると解除できます');
   if(busy||closing)return;
   closing=id;
   try{
@@ -868,17 +928,19 @@ function placeTurn(){
   const mode=$('view').value,scroll=mode==='scroll';
   for(const id of['turnL','turnR']){
     const b=$(id),left=id==='turnL',next=scroll?!left:(left===(mode==='rtl'));
-    b.hidden=!turnOn||!doc;b.classList.toggle('updown',scroll);b.setAttribute('aria-label',next?'次のページへ':'前のページへ');
+    b.hidden=!(turnOn||locked)||!doc;b.classList.toggle('updown',scroll);b.setAttribute('aria-label',next?'次のページへ':'前のページへ');
     const half=28,clamp=(v,max)=>Math.max(half+4,Math.min(max-half-4,v));
     b.style.left=clamp(turnPos[id].x*innerWidth,innerWidth)-half+'px';b.style.top=clamp(turnPos[id].y*innerHeight,innerHeight)-half+'px';
   }
   $('turnbtn').setAttribute('aria-pressed',turnOn);
-  if(turnOn)$('nav').hidden=true;
+  if(turnOn||locked)$('nav').hidden=true;
 }
 function step(id){
   if(!doc)return;commit();
   const mode=$('view').value,left=id==='turnL';
   if(mode!=='scroll')return turn(left?'left':'right');
+  // ロック中は指で送れないので、画面の高さずつ進めてページの下まで読めるようにする
+  if(locked)return scrollBy({top:(left?-.8:.8)*innerHeight,behavior:'smooth'});
   const list=filter||pages.map((p,i)=>i),now=visiblePage();
   let k=list.findIndex(i=>i>=now);if(k<0)k=list.length-1;
   goPage(list[Math.max(0,Math.min(list.length-1,k+(left?-1:1)))]);
@@ -914,7 +976,7 @@ let pinch=null;
 const spread=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)||1;
 const main=document.querySelector('main');
 main.addEventListener('touchstart',e=>{
-  const t=e.touches;if(!doc||t.length!==2||[...t].some(x=>x.touchType==='stylus'||x.target.closest?.('.note')))return;
+  const t=e.touches;if(locked||!doc||t.length!==2||[...t].some(x=>x.touchType==='stylus'||x.target.closest?.('.note')))return;
   e.preventDefault();commit();pages.forEach(p=>p.cancelStroke?.());
   const x=(t[0].clientX+t[1].clientX)/2,y=(t[0].clientY+t[1].clientY)/2;
   // 指の中心にあるページと、その中の位置を覚える
@@ -947,7 +1009,7 @@ for(const type of['gesturestart','gesturechange'])document.addEventListener(type
 
 // 鉛筆とクレヨン: 紙の凹凸を模した模様で塗る。凸のところから粉が乗り、強く描くほど谷まで埋まる
 const GRAIN={
-  pencil:{unit:.4,alpha:1,cover:[.35,.095],cells:[[1,1,.55],[3,2,.3],[9,4,.15]],soft:.28},
+  pencil:{unit:.4,alpha:1,cover:[.52,.08],cells:[[1,1,.55],[3,2,.3],[9,4,.15]],soft:.28},
   crayon:{unit:.5,alpha:.96,cover:[.3,.084],cells:[[2,2,.3],[5,4,.45],[12,9,.25]],soft:.07}};
 const TILE=256,heights={},tiles=new Map;
 function paperHeight(kind){
@@ -982,16 +1044,16 @@ function grain(ctx,kind,color,level){
 }
 // [太さの割合, 横ずれ, 縦ずれ, 濃さの増減]。重ねることで縁がかすれる
 const LAYERS={pencil:[[1.15,0,0,-3],[.62,0,0,0]],crayon:[[.8,0,0,0],[.36,.33,-.2,-3],[.36,-.3,.26,-3],[.4,.04,.06,2]]};
-function textured(ctx,it){
-  const P=it.pts,kind=it.kind,W=it.w*(kind==='crayon'?2.7:1.05);
+function textured(ctx,it,pieces=[it.pts]){
+  const kind=it.kind,W=it.w*(kind==='crayon'?2.7:1.05);
   for(const[size,ox,oy,add]of LAYERS[kind]){
     const paths=new Map;let prev='';
-    for(let i=P.length>1?1:0;i<P.length;i++){
+    for(const P of pieces){prev='';for(let i=P.length>1?1:0;i<P.length;i++){
       const[x,y,f=1,d=.6]=P[i],[a,b]=P[i-1]||[x-.1,y];
       const level=Math.max(0,Math.min(7,Math.round(d*7)+add)),wide=Math.max(1,Math.round(f*7))/7,key=level+' '+wide;
       let path=paths.get(key);const fresh=!path;if(fresh)paths.set(key,path=new Path2D);
       if(fresh||prev!==key)path.moveTo(a+ox*W,b+oy*W);
-      path.lineTo(x+ox*W,y+oy*W);prev=key}
+      path.lineTo(x+ox*W,y+oy*W);prev=key}}
     for(const[key,path]of paths){const[level,wide]=key.split(' ').map(Number);
       ctx.strokeStyle=grain(ctx,kind,it.color,level);ctx.lineWidth=W*size*wide;ctx.stroke(path)}
   }
@@ -1005,7 +1067,34 @@ function touchOf(e,kind,speed){
     const k=Math.max(0,Math.min(1,(tilt-40)/35));wide*=1+k*2;dense*=1-k*.45}
   return[wide,dense];
 }
+// 画面や紙に出る線の太さ
+const inkWidth=it=>it.kind==='crayon'?it.w*2.7:it.w;
+// 直線の2点を、波の形の点の列にする
+function wavePoints(it){
+  const[[a,b,f=1,d=.6],[c,e]]=it.pts,L=Math.hypot(c-a,e-b)||1,ux=(c-a)/L,uy=(e-b)/L,base=it.kind==='crayon'?it.w*1.8:it.w,amp=base*1.2,len=base*6,out=[];
+  for(let t=0;;t=Math.min(L,t+len/16)){const o=Math.sin(t/len*2*Math.PI)*amp;out.push([a+ux*t-uy*o,b+uy*t+ux*o,f,d]);if(t>=L)return out}
+}
+// 線を、点線の「描くところ」ごとに切り分ける
+function dashPieces(P,on,off){
+  if(P.length<2)return[P];
+  const out=[];let piece=[P[0]],draw=true,left=on;
+  for(let i=1;i<P.length;i++){
+    let a=P[i-1];const b=P[i];let L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    while(L>left){const k=left/L,m=[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,...b.slice(2)];
+      if(draw){piece.push(m);out.push(piece)}else piece=[m];
+      a=m;L-=left;draw=!draw;left=draw?on:off}
+    left-=L;if(draw)piece.push(b);
+  }
+  if(draw)out.push(piece);return out;
+}
+// 始点と終点だけで引く線
+const twoPoint=l=>l.kind==='straight'||!!l.style; // 直線・点線・波線
 function stroke(ctx,it){
+  if(it.style==='wave'&&it.pts.length>1)return stroke(ctx,{...it,style:null,pts:wavePoints(it)});
+  if(it.style==='dash'){
+    const w=inkWidth(it),pieces=dashPieces(it.pts,w*2,w*2.2);
+    if(GRAIN[it.kind])return textured(ctx,it,pieces);
+    for(const pts of pieces)stroke(ctx,{...it,style:null,pts});return}
   const P=it.pts,path=pts=>{ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));if(pts.length===1)ctx.lineTo(pts[0][0]+.1,pts[0][1]);ctx.stroke()};
   if(it.kind==='brush'&&P.length>1){ // 線の太さを1区間ずつ変える
     for(let i=1;i<P.length;i++){ctx.lineWidth=it.w*P[i][2];path([P[i-1],P[i]])}return}
@@ -1108,8 +1197,8 @@ function bind(p){
     if(active!==null&&e.pointerType!=='pen')return;
     const[x,y]=pos(p,e);
     if(tool==='pen'||tool==='marker'||tool==='white'){e.preventDefault();remember(p);
-      const kind=tool==='pen'?$('pentype').value:$('straight').checked?'straight':'ball';
-      line={type:'line',marker:tool==='marker',tape:tool==='white',kind,color:tool==='white'?'#ffffff':color,w:widths[tool]*(kind==='brush'?1.6:1),pts:[[x,y,...(GRAIN[kind]?touchOf(e,kind,0):[1])]]};last=e.timeStamp;p.items.push(line)}
+      const kind=tool==='pen'?$('pentype').value:$('straight').checked?'straight':'ball',style=tool==='pen'?lineStyle():'';
+      line={type:'line',marker:tool==='marker',tape:tool==='white',kind,...(style&&style!=='free'?{style}:{}),color:tool==='white'?'#ffffff':color,w:widths[tool]*(kind==='brush'?1.6:1),pts:[[x,y,...(GRAIN[kind]?touchOf(e,kind,0):[1])]]};last=e.timeStamp;p.items.push(line)}
     else if(tool==='erase'){erased=false;from=null;erase(x,y)}
     else if(tool==='move'){const it=p.items[hit(p,x,y)];if(it?.type!=='text')return;e.preventDefault();remember(p);const cur=p.items[p.items.indexOf(it)];drag={it:cur,dx:x-cur.x,dy:y-cur.y}}
     else return;
@@ -1120,7 +1209,7 @@ function bind(p){
     if(tool==='erase')return erase(x,y);
     if(!line&&!drag)return;
     if(line){
-      if(line.kind==='straight'||line.kind==='wave'){
+      if(twoPoint(line)){
         let ex=x,ey=y;
         // 蛍光ペンは、ほぼ横・ほぼ縦なら、まっすぐそろえる
         if(line.marker||line.tape){const[a,b]=line.pts[0];if(Math.abs(y-b)<Math.abs(x-a)*.14)ey=b;else if(Math.abs(x-a)<Math.abs(y-b)*.14)ex=a}
@@ -1366,13 +1455,13 @@ function noteEl(p,it){
     e.preventDefault();active=e.pointerId;c.setPointerCapture(e.pointerId);
     if(tool==='erase'){rubbing=true;kept=false;return rub(e)}
     remember(p);
-    const kind=tool==='pen'?$('pentype').value:$('straight').checked?'straight':'ball';
-    line={kind,marker:tool==='marker',tape:tool==='white',color:tool==='white'?'#ffffff':color,w:widths[tool]/noteSize(it).u,pts:[[...at(e),...(GRAIN[kind]?touchOf(e,kind,0):[1])]]};
+    const kind=tool==='pen'?$('pentype').value:$('straight').checked?'straight':'ball',style=tool==='pen'?lineStyle():'';
+    line={kind,...(style&&style!=='free'?{style}:{}),marker:tool==='marker',tape:tool==='white',color:tool==='white'?'#ffffff':color,w:widths[tool]/noteSize(it).u,pts:[[...at(e),...(GRAIN[kind]?touchOf(e,kind,0):[1])]]};
     it.ink.push(line);paintInk(el,it)});
   c.addEventListener('pointermove',e=>{
     if(moving?.id===e.pointerId){const[x,y]=at(e),{W,H}=noteSize(it);moving.t.x=Math.max(0,Math.min(W-10,x-moving.dx));moving.t.y=Math.max(0,Math.min(H-10,y-moving.dy));return paintInk(el,it)}
     if(e.pointerId!==active)return;if(rubbing)return rub(e);if(!line)return;
-    if(line.kind==='straight'||line.kind==='wave'){
+    if(twoPoint(line)){
       let[x,y]=at(e);
       if(line.marker||line.tape){const[a,b]=line.pts[0];if(Math.abs(y-b)<Math.abs(x-a)*.14)y=b;else if(Math.abs(x-a)<Math.abs(y-b)*.14)x=a}
       line.pts[1]=[x,y]}
@@ -1954,7 +2043,8 @@ async function exportPdf(only,label,as){
   $('save').disabled=$('saveas').disabled=$('xsave').disabled=false;labelSave();
   return ok;
 }
-addEventListener('beforeunload',e=>{if(dirty&&!storeOk)e.preventDefault()});
+addEventListener('beforeunload',e=>{if(locked||(dirty&&!storeOk))e.preventDefault()});
+try{if(localStorage.getItem('lock')==='1')setLock(true)}catch(e){}
 arrange();
 var restored=window.pdfjsLib&&window.PDFLib?restore():null;
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
