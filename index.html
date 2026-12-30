@@ -83,14 +83,32 @@ input[type=color]{width:36px;height:32px;padding:2px;background:var(--bar);borde
 .rc{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%}
 .rc button{width:28px;height:28px;border-radius:50%;padding:0;border:2px solid var(--line)}
 .rc button[aria-pressed=true]{outline:3px solid var(--ac);outline-offset:1px}
-#rolecolors{display:flex;flex-wrap:wrap;gap:6px}
+#rolecolors{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px;flex:none;align-self:stretch}
 #rolecolors:empty{display:none}
-#rolecolors .chip{display:inline-flex;align-items:center;border-radius:10px;color:#111}
-#rolecolors .chip label{display:flex;align-items:center;justify-content:center;min-width:40px;min-height:40px}
-#rolecolors .role{color:#111;font-size:13px;min-height:40px;padding:4px 10px 4px 4px;border-color:transparent;background:transparent}
-#rolecolors .role[aria-expanded=true]{outline:2px solid var(--ac)}
-.rolehint{font-size:12px;opacity:.7}
-#rolecolors:empty+.rolehint{display:none}
+#rolecolors .chip{display:flex;align-items:stretch;border:1px solid var(--line);border-left:8px solid var(--c);border-radius:8px;min-width:0}
+#rolecolors .chip.on{background:color-mix(in srgb,var(--c) 28%,transparent)}
+#rolecolors .chip label{flex:1;min-width:0;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 4px 0 8px;font-size:14px}
+#rolecolors .chip label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rolecolors .chip small{margin-left:auto;font-size:11px;opacity:.6}
+#rolecolors .dot{flex:none;width:40px;min-width:40px;border:0;background:transparent;padding:0}
+#rolecolors .dot::after{content:'';display:inline-block;width:18px;height:18px;border-radius:50%;background:var(--c);border:1px solid rgba(0,0,0,.25);vertical-align:middle}
+#rolecolors .dot[aria-expanded=true]{outline:2px solid var(--ac);border-radius:6px}
+#roleedit{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:13px;flex:none}
+#roleedit[hidden],#addbox[hidden]{display:none}
+#roleedit .rc{width:auto}
+#roleedit .drop{margin-left:auto;font-size:12px}
+.rhead,.rfoot{align-self:stretch;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;flex:none}
+.rhead b{font-size:14px}
+.rhead button{min-width:40px;border:0;font-size:18px}
+#addtoggle{flex:none;align-self:flex-start;min-height:40px}
+#addbox{align-self:stretch;display:flex;flex-direction:column;gap:6px;background:var(--bg);border-radius:8px;padding:8px;flex:none}
+.addrow{display:flex;gap:6px}
+.addrow input{flex:1;min-width:0;max-width:320px;font:inherit;font-size:16px;color:inherit;background:var(--bar);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+#panel .opt{display:inline-flex;align-items:center;gap:6px;min-height:36px;font-size:13px}
+.rfoot{border-top:1px solid var(--line);padding-top:6px}
+.rfoot span{display:flex;gap:6px}
+#result:empty{display:none}
+#result{font-size:12px;opacity:.8}
 #cands .other{width:100%;font-size:12px;opacity:.7;margin-top:4px}
 #keepbox{display:inline-flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
 #keepbox[hidden]{display:none}
@@ -254,17 +272,23 @@ body.locked::after{content:'';position:fixed;inset:0;border:4px solid #d92d20;po
   </div>
   <div id="msg" role="status"></div>
   <div id="panel" hidden>
-    <input type="text" id="names" aria-label="探す役名（複数は「、」で区切る）" placeholder="役名（複数は「、」で区切る）">
+    <div class="rhead"><b>役名マーカー</b><button id="rclose" aria-label="閉じる">×</button></div>
+    <input type="hidden" id="names">
     <div id="rolecolors"></div>
-    <div class="rolehint">チェックで役ごとに付けたり消したりできます。名前を押すと色を変えられます。</div>
-    <div id="candbar" hidden>
-      <span class="hint">候補</span>
-      <select id="candsort" aria-label="候補の並び順"><option value="count">出番の多い順</option><option value="first">登場順</option></select>
-      <button id="candmore" hidden></button>
+    <div id="roleedit" hidden></div>
+    <button id="addtoggle" aria-controls="addbox"></button>
+    <div id="addbox">
+      <div class="addrow"><input type="text" id="addname" aria-label="役名を入力して追加" placeholder="役名を入力"><button id="addgo">追加</button></div>
+      <div id="candbar" hidden>
+        <span class="hint">候補（押すと追加）</span>
+        <select id="candsort" aria-label="候補の並び順"><option value="count">出番の多い順</option><option value="first">登場順</option></select>
+        <button id="candmore" hidden></button>
+      </div>
+      <div id="cands"></div>
+      <label class="opt"><input type="checkbox" id="anywhere"> セリフ中の名前にも付ける</label>
     </div>
-    <div id="cands"></div>
-    <div class="acts"><button id="mark" class="primary">全員につける</button><button id="unmark">全部消す</button><label><input type="checkbox" data-keep="auto"> 消しゴムで消さない</label><label><input type="checkbox" id="anywhere"> セリフ中の名前にも</label></div>
     <div id="result" role="status"></div>
+    <div class="rfoot"><label class="opt"><input type="checkbox" data-keep="auto"> 消しゴムで消さない</label><span><button id="mark">全員つける</button><button id="unmark">全員消す</button></span></div>
   </div>
   <div id="rpanel" hidden>
     <label><input type="number" id="rpage" value="1">ページ目</label>
@@ -1625,22 +1649,42 @@ let openColor=null;
 function markedRoles(){const m=new Map();for(const p of pages)for(const i of p.items)if(i.auto&&!m.has(clean(i.role)))m.set(clean(i.role),i.role);return m}
 // 役名の欄にある役と、マーカーが付いている役
 function roleNames(){const l=nameList(),has=new Set(l.map(clean));return[...l,...[...markedRoles()].filter(([k])=>!has.has(k)).map(([,n])=>n)]}
-function syncRoleChecks(){const m=markedRoles();document.querySelectorAll('#rolecolors input').forEach(c=>c.checked=m.has(clean(c.dataset.name)))}
+const pending=new Map(); // 付け消しを待っている役 → 付けるかどうか
+const isOn=(n,m=markedRoles())=>pending.get(clean(n))??m.has(clean(n));
+function syncRoleChecks(){const m=markedRoles();document.querySelectorAll('#rolecolors .chip').forEach(chip=>{const c=chip.querySelector('input'),k=clean(c.dataset.name),on=isOn(c.dataset.name,m);
+  c.checked=on;chip.classList.toggle('on',on);chip.querySelector('small').textContent=m.has(k)?pages.reduce((a,p)=>a+p.items.filter(i=>i.auto&&clean(i.role)===k).length,0):''})}
+let addOpen=null; // null のときは、役がまだ1人もいなければ開く
+function syncAdd(){const open=addOpen??!roleNames().length;$('addbox').hidden=!open;$('addtoggle').setAttribute('aria-expanded',open);$('addtoggle').textContent=open?'− 役の追加を閉じる':'＋ 役を追加'}
 function renderColors(){
-  const names=roleNames(),box=$('rolecolors'),on=markedRoles();
-  const tags=names.map(n=>{
-    const chip=document.createElement('span'),label=document.createElement('label'),c=document.createElement('input'),t=document.createElement('button');
-    chip.className='chip';chip.style.background=colorOf(n);
-    c.type='checkbox';c.dataset.name=n;c.checked=on.has(clean(n));c.setAttribute('aria-label',n+'のマーカー');c.onchange=()=>toggleRole(n,c.checked);label.append(c);
-    t.className='role';t.textContent=n;t.setAttribute('aria-expanded',openColor===n);t.setAttribute('aria-label',n+'の色を変える');
-    t.onclick=()=>{openColor=openColor===n?null:n;renderColors()};chip.append(label,t);return chip});
-  box.replaceChildren(...tags);
-  if(!names.includes(openColor))return;
-  const n=openColor,row=document.createElement('div'),now=colorOf(n);row.className='rc';
+  const names=roleNames(),box=$('rolecolors');
+  box.replaceChildren(...names.map(n=>{
+    const chip=document.createElement('div'),label=document.createElement('label'),c=document.createElement('input'),t=document.createElement('span'),num=document.createElement('small'),dot=document.createElement('button');
+    chip.className='chip';chip.style.setProperty('--c',colorOf(n));
+    c.type='checkbox';c.dataset.name=n;c.setAttribute('aria-label',n+'のマーカー');c.onchange=()=>toggleRole(n,c.checked);
+    t.textContent=n;label.append(c,t,num);
+    dot.className='dot';dot.setAttribute('aria-expanded',openColor===n);dot.setAttribute('aria-label',n+'の色と設定');
+    dot.onclick=()=>{openColor=openColor===n?null:n;renderColors()};chip.append(label,dot);return chip}));
+  syncRoleChecks();syncAdd();renderEdit(names);
+}
+function renderEdit(names){
+  const box=$('roleedit'),n=openColor;box.hidden=!names.includes(n);box.replaceChildren();
+  if(box.hidden)return;
+  const title=document.createElement('span'),row=document.createElement('div'),now=colorOf(n);title.textContent=n+'の色';row.className='rc';
   HUES.forEach((h,i)=>{const b=document.createElement('button');b.style.background=h;b.title=HUE_NAMES[i];b.setAttribute('aria-label',n+'の色を'+HUE_NAMES[i]+'にする');b.setAttribute('aria-pressed',h===now);
     b.onclick=()=>{openColor=null;setColor(n,h)};row.append(b)});
   const pick=document.createElement('input');pick.type='color';pick.value=now;pick.setAttribute('aria-label',n+'の色を自分で作る');pick.title='色を作る';
-  pick.onchange=()=>{openColor=null;setColor(n,pick.value)};row.append(pick);box.append(row);
+  pick.onchange=()=>{openColor=null;setColor(n,pick.value)};row.append(pick);
+  const del=document.createElement('button');del.className='drop';del.textContent='一覧から外す';del.onclick=()=>removeRole(n);
+  box.append(title,row,del);
+}
+const setNames=l=>{$('names').value=l.join('、');dirty=true};
+function addRole(n){
+  if(!clean(n))return;
+  if(!roleNames().some(x=>clean(x)===clean(n)))setNames([...nameList(),n]);
+  addOpen=true;const have=roleNames().find(x=>clean(x)===clean(n));toggleRole(have,true);renderColors();renderCands();
+}
+async function removeRole(n){
+  openColor=null;await toggleRole(n,false);setNames(nameList().filter(x=>clean(x)!==clean(n)));renderColors();renderCands();autosave();
 }
 // 色を変えたら、付いているマーカーもすぐ塗り直す
 function setColor(n,h){
@@ -1648,7 +1692,6 @@ function setColor(n,h){
   const ps=pages.filter(p=>p.items.some(i=>mine(i)&&i.color!==h));
   if(ps.length){remember(...ps);ps.forEach(p=>{p.items=p.items.map(i=>mine(i)?{...i,color:h}:i);draw(p)})}
   renderColors();
-  document.querySelectorAll('#result span').forEach(x=>{if(clean(x.dataset.name)===k)x.style.background=h});
 }
 // 行頭の番号や記号（「12」「●」「【」など）
 // 役名ではなさそうな言葉（場面の見出し、照明や音の指示、ト書きの言い回し）
@@ -1684,21 +1727,18 @@ const CAND_LIMIT=12;
 let cands=[],allCands=false;
 const pickedNames=()=>nameList().map(clean);
 function renderCands(){
-  const picked=pickedNames(),by=$('candsort').value;
-  const sorted=[...cands].sort((a,b)=>by==='first'?a[1].first-b[1].first:b[1].n-a[1].n||a[1].first-b[1].first);
-  // 役名らしいものを先に出す。折りたたんでいても、選んだ役は隠さない
+  const have=new Set(roleNames().map(clean)),by=$('candsort').value;
+  const sorted=cands.filter(([n])=>!have.has(n)).sort((a,b)=>by==='first'?a[1].first-b[1].first:b[1].n-a[1].n||a[1].first-b[1].first);
+  // 役名らしいものを先に出す
   const likely=sorted.filter(([,f])=>f.likely),others=sorted.filter(([,f])=>!f.likely);
-  const shown=allCands?[...likely,...others]:sorted.filter(([n])=>picked.includes(n)||likely.slice(0,CAND_LIMIT).some(x=>x[0]===n));
+  const shown=allCands?[...likely,...others]:likely.slice(0,CAND_LIMIT);
   $('cands').replaceChildren(...shown.map(([n,f])=>{
     const b=document.createElement('button'),c=document.createElement('small');b.dataset.name=n;c.textContent=f.n;b.append(n,c);
-    b.setAttribute('aria-label',n+'（'+f.n+'回）');
-    b.onclick=()=>{const l=nameList(),has=l.some(x=>clean(x)===n);$('names').value=(has?l.filter(x=>clean(x)!==n):[...l,n]).join('、');renderColors();syncCands()};return b}));
+    b.setAttribute('aria-label',n+'（'+f.n+'回）を追加');b.onclick=()=>addRole(n);return b}));
   if(allCands&&others.length){const h=document.createElement('span');h.className='other';h.textContent='その他（役名ではなさそうなもの）';$('cands').children[likely.length]?.before(h)}
   $('candbar').hidden=!cands.length;
   $('candmore').hidden=!others.length&&likely.length<=CAND_LIMIT;$('candmore').textContent=allCands?'少なく表示':'すべて（'+sorted.length+'）';
-  syncCands();
 }
-function syncCands(){const l=pickedNames();document.querySelectorAll('#cands button').forEach(b=>b.setAttribute('aria-pressed',l.includes(b.dataset.name)))}
 $('candsort').onchange=()=>{try{localStorage.setItem('candsort',$('candsort').value)}catch(e){}renderCands()};
 try{$('candsort').value=localStorage.getItem('candsort')||'count'}catch(e){}
 $('candmore').onclick=()=>{allCands=!allCands;renderCands()};
@@ -1711,8 +1751,12 @@ async function showCands(){
   }catch(e){if(e.message!=='changed')out.textContent='文字の読み取りに失敗しました。'}
 }
 const nameList=()=>[...new Set($('names').value.split(/[\n,、]/).map(s=>s.trim()).filter(Boolean))];
-$('names').oninput=()=>{renderColors();syncCands()};
-function resetRoles(){textCache=null;roleColor=new Map();$('names').value='';$('rolecolors').replaceChildren();$('cands').replaceChildren();cands=[];openColor=null;xpick=new Set();$('candbar').hidden=true;endFind();$('pagesbtn').disabled=false;$('result').textContent='';$('panel').hidden=true;$('roles').setAttribute('aria-pressed',false);$('roles').disabled=false;closeExtract();$('extract').disabled=false;closeRotate();$('rotate').disabled=false}
+$('addtoggle').onclick=()=>{addOpen=$('addbox').hidden;syncAdd()};
+const addTyped=()=>{const l=$('addname').value.split(/[,、]/).map(x=>x.trim()).filter(Boolean);$('addname').value='';l.forEach(addRole)};
+$('addgo').onclick=addTyped;
+$('addname').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();addTyped()}};
+$('rclose').onclick=()=>$('roles').click();
+function resetRoles(){textCache=null;addOpen=null;pending.clear();$('roleedit').hidden=true;$('addname').value='';roleColor=new Map();$('names').value='';$('rolecolors').replaceChildren();$('cands').replaceChildren();cands=[];openColor=null;xpick=new Set();$('candbar').hidden=true;endFind();$('pagesbtn').disabled=false;$('result').textContent='';$('panel').hidden=true;$('roles').setAttribute('aria-pressed',false);$('roles').disabled=false;closeExtract();$('extract').disabled=false;closeRotate();$('rotate').disabled=false}
 $('roles').onclick=()=>{commit();const open=$('panel').hidden;$('panel').hidden=!open;$('roles').setAttribute('aria-pressed',open);closeExtract();closeRotate();if(open){renderColors();showCands()}};
 
 const hasAuto=()=>pages.filter(p=>p.items.some(i=>i.auto));
@@ -1779,33 +1823,33 @@ function applyMarks(add,pick){
   const changed=pages.filter((p,i)=>add[i].length||p.items.some(pick));
   if(changed.length){remember(...changed);pages.forEach((p,i)=>{if(changed.includes(p)){p.items=[...p.items.filter(x=>!pick(x)),...add[i]];draw(p)}})}
 }
-let marking=false;
+let roleQueue=Promise.resolve();
+const queue=fn=>roleQueue=roleQueue.then(fn).catch(()=>{$('result').textContent='うまくできませんでした。もう一度試してください。'});
 // 1人分だけ付ける・消す。長い役名との取り違えを防ぐため、照合はほかの役も含めて行う
-async function toggleRole(n,on){
-  if(marking)return syncRoleChecks();
-  marking=true;commit();
+function toggleRole(n,on){
   const k=clean(n),mine=i=>i.auto&&clean(i.role)===k,d=doc;
-  try{
-    if(!on){applyMarks(pages.map(()=>[]),mine);$('result').textContent=n+'のマーカーを消しました。'}
-    else{
-      $('result').textContent='文字の位置に合わせています…';
-      const lines=await readLines(),r=lines&&d===doc&&await findMarks(lines,roleNames());
-      if(r){const add=r.add.map(l=>l.filter(mine));applyMarks(add,mine);const c=add.reduce((a,l)=>a+l.length,0);$('result').textContent=c?n+'：'+c+'か所':n+'は見つかりませんでした。'}
-    }
-  }finally{marking=false;syncRoleChecks()}
+  pending.set(k,on);syncRoleChecks();
+  return queue(async()=>{
+    try{
+      if(d!==doc)return;commit();
+      if(!on){applyMarks(pages.map(()=>[]),mine);$('result').textContent=n+'のマーカーを消しました。'}
+      else{
+        $('result').textContent='文字の位置に合わせています…';
+        const lines=await readLines(),r=lines&&d===doc&&await findMarks(lines,roleNames());
+        if(r){const add=r.add.map(l=>l.filter(mine));applyMarks(add,mine);const c=add.reduce((a,l)=>a+l.length,0);$('result').textContent=c?n+'：'+c+'か所に付けました。':n+'は見つかりませんでした。'}
+      }
+    }finally{if(pending.get(k)===on)pending.delete(k);syncRoleChecks()}
+  });
 }
-$('mark').onclick=async()=>{
-  commit();const names=nameList();if(!names.length){$('result').textContent='役名を入力してください。';return}
-  if(marking)return;marking=true;
-  try{
-    const d=doc,lines=await readLines();if(!lines||d!==doc)return;
-    $('result').textContent='文字の位置に合わせています…';
-    const r=await findMarks(lines,names);if(!r)return;
-    applyMarks(r.add,x=>x.auto);renderColors();
-    const out=$('result');out.replaceChildren();
-    names.forEach((n,i)=>{const s=document.createElement('span');s.dataset.name=n;s.textContent=n+'：'+r.count[i]+'か所';s.style.cssText='display:inline-block;margin:0 6px 4px 0;padding:0 6px;border-radius:4px;color:#111;background:'+colorOf(n);out.append(s)});
-  }finally{marking=false}
-};
+$('mark').onclick=()=>queue(async()=>{
+  commit();const names=roleNames();if(!names.length){$('result').textContent='先に役を追加してください。';return}
+  const d=doc,lines=await readLines();if(!lines||d!==doc)return;
+  $('result').textContent='文字の位置に合わせています…';
+  const r=await findMarks(lines,names);if(!r)return;
+  applyMarks(r.add,x=>x.auto);renderColors();
+  const missing=names.filter((n,i)=>!r.count[i]);
+  $('result').textContent=r.count.reduce((a,b)=>a+b,0)+'か所に付けました。'+(missing.length?'見つからない役：'+missing.join('、'):'');
+});
 
 // ---- マーカーを実際の文字の位置に合わせる ----
 // 端末やフォントによって、読み取った座標と表示される文字がずれることがあるため、
