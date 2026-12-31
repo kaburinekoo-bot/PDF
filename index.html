@@ -61,10 +61,20 @@ body.mini[data-side=right] main{padding-right:58px}
 body.mini[data-side=top] main{padding-top:58px}
 body.mini[data-side=bottom] main{padding-bottom:58px}
 .mini #save{display:flex!important}
+#pinbtn{display:none}
+.mini #pinbtn{display:flex}
+header.mini.pinned #menu{left:0;right:0;top:0;bottom:auto;width:auto;max-height:45vh;border-radius:0;border-width:0 0 1px;padding:4px 6px}
+.mini #bar{max-height:calc(100vh - 14px - var(--pin,0px))}
+.mini[data-side=left] :is(#optrow,#panel,#rpanel,#xpanel),.mini[data-side=right] :is(#optrow,#panel,#rpanel,#xpanel){top:calc(8px + var(--pin,0px));max-height:calc(100vh - 90px - var(--pin,0px))}
+.mini[data-side=top] :is(#optrow,#panel,#rpanel,#xpanel){top:calc(60px + var(--pin,0px));max-height:calc(100vh - 70px - var(--pin,0px))}
+body.mini.pinned main{padding-top:var(--pin)!important}
+body.mini.pinned[data-side=top] main{padding-top:calc(58px + var(--pin))!important}
+body.full.mini.pinned main{padding-top:var(--pin)!important}
 body.full main{padding:0!important;min-height:0}
 body.full #pages.book .spread{height:var(--h);align-items:center}
 body.full #pages.book .page{margin-top:0;margin-bottom:0}
 body.full header.mini{opacity:.92}
+body.full header.mini.pinned{opacity:1}
 .sw{width:28px;height:28px;border-radius:50%;padding:0;border:2px solid var(--line)}
 .mix{display:inline-flex;align-items:center;gap:4px;font-size:13px;cursor:pointer}
 input[type=color]{width:36px;height:32px;padding:2px;background:var(--bar);border:1px solid var(--line);border-radius:8px;cursor:pointer}
@@ -132,6 +142,10 @@ input[type=color]{width:36px;height:32px;padding:2px;background:var(--bar);borde
 .editor .list label,.editor .list span{flex:1;min-height:36px;display:flex;align-items:center;gap:6px}
 .editor .list button{width:40px;min-height:36px;padding:0}
 .editor>button{flex:none}
+.editor .item small{margin-left:6px;font-size:10px;opacity:.6}
+#menu .mgroup{display:flex;flex-direction:column;gap:2px;max-width:100%;border:1px solid var(--line);border-radius:10px;padding:2px 4px 4px}
+#menu .mgroup>b{font-size:11px;font-weight:600;opacity:.6;padding-left:2px}
+#menu .mgroup>div{display:flex;flex-wrap:wrap;gap:4px}
 .ask>div.marks{width:min(440px,94vw);max-height:90vh;box-sizing:border-box}
 .marks .mlist{overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:0}
 .marks .mlist>div{display:flex;gap:6px;flex:none}
@@ -268,6 +282,7 @@ body.locked::after{content:'';position:fixed;inset:0;border:4px solid #d92d20;po
     <button class="tb" id="penmode" aria-pressed="false" title="ペンシルで書き、指はスクロール"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l4 4L10 18l-5 1 1-5zM3 22h18"/></svg><span>ペンシル</span></button>
     <button class="tb" id="turnbtn" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg><span>送り</span></button>
     <button class="tb" id="custom"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0M16 4v4M8 10v4M18 16v4"/></svg><span>配置</span></button>
+    <button class="tb" id="pinbtn" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 3 4H7l3-4zM12 14v6"/></svg><span id="pinlabel">固定</span></button>
   <select id="view" aria-label="表示方法" hidden><option value="scroll">縦スクロール</option><option value="rtl">右綴じ（右→左）</option><option value="ltr">左綴じ（左→右）</option></select>
   <label id="coverbox" hidden><input type="checkbox" id="cover" checked> 1ページ目は単独</label>
   </div>
@@ -508,17 +523,50 @@ function fullscreen(on){
   try{const f=on?el.requestFullscreen||el.webkitRequestFullscreen:(d.fullscreenElement||d.webkitFullscreenElement)&&(d.exitFullscreen||d.webkitExitFullscreen);
     f?.call(on?el:d)?.catch?.(()=>{})}catch(e){}
 }
-const headH=()=>{const h=document.querySelector('header');return h.classList.contains('mini')?0:h.offsetHeight};
-function setMenu(open){$('menu').hidden=!open;$('menubtn').setAttribute('aria-expanded',open);$('menubtn').setAttribute('aria-pressed',open)}
+const headH=()=>{const h=document.querySelector('header');return h.classList.contains('mini')?pinH:h.offsetHeight};
+// たたんでいる間、メニューをツールバーがあった画面の上に出したままにできる
+let pinOn=false,pinHidden=false,pinH=0;
+try{pinOn=localStorage.getItem('pinmenu')==='1'}catch(e){}
+const pinned=()=>pinOn&&!pinHidden&&document.body.classList.contains('mini');
+function syncPin(){
+  const on=pinned()&&!$('menu').hidden,hd=document.querySelector('header');
+  if(hd.classList.contains('pinned')!==on){hd.classList.toggle('pinned',on);document.body.classList.toggle('pinned',on)}
+  const h=on?$('menu').offsetHeight:0;
+  $('pinbtn').setAttribute('aria-pressed',pinOn);$('pinlabel').textContent=pinOn?'固定中':'固定';
+  if(h===pinH)return false;
+  pinH=h;document.documentElement.style.setProperty('--pin',h+'px');placeBar();moveTurn();return true;
+}
+function setMenu(open){open=open||pinned();$('menu').hidden=!open;$('menubtn').setAttribute('aria-expanded',open);$('menubtn').setAttribute('aria-pressed',open);syncPin()}
+// 固定の出し入れで画面の高さが変わったら、ページの大きさを合わせ直す
+// 上に出たメニューの下に、ページの先頭が隠れないようにして表示する
+function showTop(i){const el=pages[i]?.el;if(!el)return;if(!i)return scrollTo(0,0);el.style.scrollMarginTop=headH()+(headH()?8:0)+'px';el.scrollIntoView({block:'start'})}
+async function pinChange(change){
+  commit();const at=doc?visiblePage():0,was=pinH;change();
+  if(!doc||pinH===was)return;
+  current=at;await build();
+  if($('view').value==='scroll')showTop(at);
+}
 function closePanels(){$('panel').hidden=true;$('roles').setAttribute('aria-pressed',false);closeExtract();closeRotate()}
-$('menubtn').onclick=()=>{commit();document.querySelector('header').classList.remove('showopt');const open=$('menu').hidden&&$('panel').hidden&&$('xpanel').hidden&&$('rpanel').hidden;closePanels();setMenu(open)};
+$('pinbtn').onclick=()=>pinChange(()=>{pinOn=!pinOn;pinHidden=false;try{localStorage.setItem('pinmenu',pinOn?'1':'0')}catch(e){}setMenu(pinOn)});
+$('menubtn').onclick=()=>{commit();document.querySelector('header').classList.remove('showopt');
+  if(pinOn&&document.body.classList.contains('mini')){
+    if(!$('panel').hidden||!$('xpanel').hidden||!$('rpanel').hidden)return closePanels();
+    return pinChange(()=>{pinHidden=!pinHidden;setMenu(!pinHidden)});
+  }
+  const open=$('menu').hidden&&$('panel').hidden&&$('xpanel').hidden&&$('rpanel').hidden;closePanels();setMenu(open)};
 // メニューの中の道具を押したら、メニューは閉じる（拡大・縮小は続けて押せるように残す）
-$('menu').addEventListener('click',e=>{const b=e.target.closest('.tb');if(b&&!['zin','zout'].includes(b.id))setMenu(false)});
+$('menu').addEventListener('click',e=>{const b=e.target.closest('.tb');if(b&&!['zin','zout','pinbtn'].includes(b.id))setMenu(false)});
 for(const id of['rotate','roles','extract','open','saveas'])$(id).addEventListener('click',()=>setMenu(false));
 
 // ---- ツールバーの配置（どれをバーに出し、どれをメニューに入れるか） ----
-const ITEMS=['move','text','pen','marker','white','note','erase','pagesbtn','undo','redo','save','lockbtn','open','saveas','viewbtn','zout','zin','rotate','roles','extract','marksbtn','backupbtn','penmode','turnbtn'];
-const DEFAULT_BAR=ITEMS.slice(0,12);
+// 道具のジャンル。メニューはこの単位でまとめ、ツールバーはジャンルの境目に区切り線を入れる
+const GROUPS=[['書く',['move','text','pen','marker','white','note','erase','undo','redo','penmode']],
+  ['ページ',['pagesbtn','marksbtn','turnbtn','lockbtn']],['表示',['viewbtn','zout','zin','rotate']],
+  ['台本',['roles','extract']],['ファイル',['open','save','saveas','backupbtn']]];
+const ITEMS=GROUPS.flatMap(g=>g[1]);
+const groupOf=k=>GROUPS.findIndex(g=>g[1].includes(k));
+const byGroup=l=>[...l].sort((a,b)=>groupOf(a)-groupOf(b)); // 同じジャンルの中の順番はそのまま
+const DEFAULT_BAR=['move','text','pen','marker','white','note','erase','undo','redo','pagesbtn','lockbtn','save'];
 const itemEl=k=>document.querySelector('[data-tool="'+k+'"]')||$(k);
 const itemName=k=>itemEl(k).querySelector('span').textContent.replace('上書き','保存').replace('ロック中','ロック');
 let barItems=DEFAULT_BAR;
@@ -529,6 +577,8 @@ try{const v=JSON.parse(localStorage.getItem('toolbar'));if(Array.isArray(v)){bar
   if(!localStorage.getItem('tb-redo')&&!barItems.includes('redo')&&barItems.includes('undo'))barItems.splice(barItems.indexOf('undo')+1,0,'redo');
   localStorage.setItem('tb-redo','1');localStorage.setItem('tb-white','1');localStorage.setItem('tb-note','1');localStorage.setItem('tb-lock','1')}catch(e){}
 try{localStorage.setItem('tb-redo','1')}catch(e){}
+// ジャンル分けを始めた時に一度だけ、ツールバーをジャンル順に並べ直す（どこに置くかは変えない）
+try{if(!localStorage.getItem('tb-group')){barItems=byGroup(barItems);localStorage.setItem('toolbar',JSON.stringify(barItems));localStorage.setItem('tb-group','1')}}catch(e){}
 // メニューの中の並び順。まだ記録のない道具は後ろに足す
 let menuItems=[];
 try{const v=JSON.parse(localStorage.getItem('menuorder'));if(Array.isArray(v))menuItems=v}catch(e){}
@@ -536,12 +586,17 @@ try{const v=JSON.parse(localStorage.getItem('menuorder'));if(Array.isArray(v))me
 let offItems=[];
 try{const v=JSON.parse(localStorage.getItem('hiddenitems'));if(Array.isArray(v))offItems=v}catch(e){}
 const tidyMenu=()=>{offItems=[...new Set(offItems)].filter(k=>ITEMS.includes(k)&&!barItems.includes(k));
-  menuItems=[...new Set([...menuItems,...ITEMS])].filter(k=>ITEMS.includes(k)&&!barItems.includes(k)&&!offItems.includes(k))};
+  menuItems=byGroup([...new Set([...menuItems,...ITEMS])].filter(k=>ITEMS.includes(k)&&!barItems.includes(k)&&!offItems.includes(k)));offItems=byGroup(offItems)};
 tidyMenu();
 function arrange(){
   const bar=$('bar'),gap=bar.querySelector('.gap'),menu=$('menu');
   for(const k of barItems)bar.insertBefore(itemEl(k),gap);
-  for(const k of[...menuItems,...offItems])menu.insertBefore(itemEl(k),$('custom'));
+  const old=[...menu.querySelectorAll('.mgroup')];
+  GROUPS.forEach(([name],g)=>{const keys=menuItems.filter(k=>groupOf(k)===g);if(!keys.length)return;
+    const box=document.createElement('div'),head=document.createElement('b'),row=document.createElement('div');box.className='mgroup';box.setAttribute('role','group');box.setAttribute('aria-label',name);head.textContent=name;
+    row.append(...keys.map(itemEl));box.append(head,row);menu.insertBefore(box,$('custom'))});
+  for(const k of offItems)menu.insertBefore(itemEl(k),$('custom'));
+  old.forEach(b=>b.remove());
   for(const k of ITEMS)itemEl(k).classList.toggle('off',offItems.includes(k));
   // ロック中は、置き場所にかかわらずツールバーに出して、解除できるようにする
   if(locked){$('lockbtn').classList.remove('off');if(!barItems.includes('lockbtn'))bar.insertBefore($('lockbtn'),$('menubtn'))}
@@ -551,14 +606,14 @@ $('custom').onclick=()=>{
   setMenu(false);
   const box=document.createElement('div'),card=document.createElement('div');box.className='ask';card.className='editor';card.setAttribute('role','dialog');
   const render=()=>{
-    const title=document.createElement('p');title.textContent='置き場所はチェックで選び、順番は ≡ を指で引いて変えます。';
+    const title=document.createElement('p');title.textContent='置き場所はチェックで選び、順番は ≡ を指で引いて変えます。メニューの中はジャンルごとにまとまります。';
     const list=document.createElement('div');list.className='list';
     for(const[zone,heading,keys]of[['bar','ツールバー',barItems],['menu','メニュー',menuItems],['off','非表示',offItems]]){
       const h=document.createElement('h4');h.textContent=heading;
       const area=document.createElement('div');area.className='zone';area.dataset.zone=zone;
       for(const k of keys){
         const row=document.createElement('div'),label=document.createElement('span'),grip=document.createElement('button');row.className='item';row.dataset.item=k;
-        const icon=itemEl(k).querySelector('svg')?.cloneNode(true);if(icon)label.append(icon);label.append(' '+itemName(k));
+        const icon=itemEl(k).querySelector('svg')?.cloneNode(true);if(icon)label.append(icon);label.append(' '+itemName(k));const tag=document.createElement('small');tag.textContent=GROUPS[groupOf(k)][0];label.append(tag);
         grip.className='drag';grip.textContent='≡';grip.setAttribute('aria-label',itemName(k)+'を移動（上下の矢印キーでも動かせます）');
         grip.onpointerdown=e=>{if(e.button)return;e.preventDefault();drag(list,row,e)};
         grip.onkeydown=e=>{const d=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;if(!d)return;e.preventDefault();
@@ -580,7 +635,8 @@ $('custom').onclick=()=>{
     }
     const reset=document.createElement('button'),ok=document.createElement('button');
     reset.textContent='最初の配置に戻す';reset.onclick=()=>set(DEFAULT_BAR,ITEMS.filter(k=>!DEFAULT_BAR.includes(k)),[]);ok.textContent='完了';ok.className='primary';ok.onclick=()=>box.remove();
-    const top=card.querySelector('.list')?.scrollTop||0;card.replaceChildren(title,list,reset,ok);list.scrollTop=top;
+    const sort=document.createElement('button');sort.textContent='ジャンル順に並べる';sort.onclick=()=>set(byGroup(barItems),menuItems,offItems);
+    const top=card.querySelector('.list')?.scrollTop||0;card.replaceChildren(title,list,sort,reset,ok);list.scrollTop=top;
   };
   // 道具を、選んだ置き場所の最後へ移す
   const place=(k,to)=>{const without=l=>l.filter(x=>x!==k),next={bar:without(barItems),menu:without(menuItems),off:without(offItems)};next[to].push(k);
@@ -611,12 +667,13 @@ $('viewbtn').onclick=async()=>{
 };
 async function setMini(on){
   commit();const at=doc?visiblePage():0,hd=document.querySelector('header');
-  setMenu(false);closePanels();hd.classList.toggle('mini',on);hd.classList.remove('showopt');document.body.classList.toggle('mini',on);
+  closePanels();hd.classList.toggle('mini',on);hd.classList.remove('showopt');document.body.classList.toggle('mini',on);
+  pinHidden=false;
   document.body.classList.toggle('full',on&&isTouch);
   $('mini').setAttribute('aria-pressed',on);$('minilabel').textContent=on?'ひらく':'たたむ';
-  placeBar();
+  placeBar();setMenu(false);
   if(!doc)return;current=at;await build();
-  if($('view').value==='scroll')pages[at]?.el.scrollIntoView({block:'start'});
+  if($('view').value==='scroll')showTop(at);
 }
 // ---- ロック ----
 // 指を滑らせても画面が動かないようにして、閉じる操作も受けつけない。解除は長押し
@@ -657,11 +714,14 @@ function placeBar(){
   if(!on){delete hd.dataset.side;delete document.body.dataset.side;return}
   hd.dataset.side=document.body.dataset.side=barPos.side;
   const flat=barPos.side==='top'||barPos.side==='bottom',full=flat?innerWidth:innerHeight,size=flat?hd.offsetWidth:hd.offsetHeight;
-  st[flat?'left':'top']=Math.max(4,Math.min(full-size-4,barPos.at*full-size/2))+'px';
-  st[barPos.side]='4px';
+  st[flat?'left':'top']=Math.max(flat?4:pinH+4,Math.min(full-size-4,barPos.at*full-size/2))+'px';
+  st[barPos.side]=(barPos.side==='top'?pinH+4:4)+'px';
   if(barPos.side==='bottom')st.top='auto';
 }
 addEventListener('resize',placeBar);
+// 表示の切り替えなどで、出ているメニューの高さが後から変わったときも、ページを合わせ直す
+let pinTimer=0;
+new ResizeObserver(()=>{if(!syncPin())return;clearTimeout(pinTimer);pinTimer=setTimeout(()=>{if(doc&&!editing&&$('view').value!=='scroll'){current=visiblePage();build()}},200)}).observe($('menu'));
 $('grip').addEventListener('pointerdown',e=>{
   e.preventDefault();
   const hd=document.querySelector('header'),r=hd.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;
@@ -897,7 +957,7 @@ async function restore(){
 async function build(fresh){
   const g=++gen,d=doc,old=fresh?[]:pages,next=[],box=document.createDocumentFragment();
   const wide=document.querySelector('main').clientWidth-(isFull()?0:32),book=$('view').value!=='scroll';
-  const tall=isFull()?innerHeight:Math.max(240,innerHeight-headH()-90);
+  const tall=isFull()?innerHeight-headH():Math.max(240,innerHeight-headH()-90);
 
   for(let n=1;n<=d.numPages;n++){
     const page=await d.getPage(n),rot=old[n-1]?.rot||0,rotation=(page.rotate+rot)%360,base=page.getViewport({scale:1,rotation});
@@ -949,7 +1009,7 @@ function layout(){
   if(filter)$('filterinfo').textContent='抜き出し表示中：'+filter.length+'枚';
   box.classList.toggle('book',book);box.dir=book?mode:'ltr';$('nav').hidden=!book||isTouch;$('coverbox').hidden=!book;placeTurn();
   if(!book){box.replaceChildren(...list.map(p=>p.el));refreshVisible();return}
-  box.style.setProperty('--h',(isFull()?innerHeight:Math.max(240,innerHeight-headH()-80))+'px');
+  box.style.setProperty('--h',(isFull()?innerHeight-headH():Math.max(240,innerHeight-headH()-80))+'px');
   const groups=[],two=twoUp();
   for(let i=0;i<list.length;){const n=two&&!(list[i]===pages[0]&&$('cover').checked)?2:1;groups.push(list.slice(i,i+n));i+=n}
   box.replaceChildren(...groups.map(g=>{const d=document.createElement('div');d.className='spread';d.dir=mode;d.nums=g.map(p=>pages.indexOf(p));d.append(...g.map(p=>p.el));return d}));
@@ -1009,6 +1069,7 @@ function moveTurn(){
   const clamp=(v,max)=>Math.max(half+4,Math.min(max-half-4,v));
   const at=['turnL','turnR'].map(id=>{let x=clamp(turnPos[id].x*innerWidth,innerWidth),y=clamp(turnPos[id].y*innerHeight,innerHeight);
     if(!mini)y=clamp(Math.max(y,r.bottom+half+gap),innerHeight);
+    else if(pinH&&y<pinH+half+gap)y=pinH+half+gap;
     else if(x+half>r.left&&x-half<r.right&&y+half>r.top&&y-half<r.bottom){
       if(side==='left')x=r.right+half+gap;else if(side==='right')x=r.left-half-gap;else if(side==='bottom')y=r.top-half-gap;else y=r.bottom+half+gap}
     return{id,x,y}});
