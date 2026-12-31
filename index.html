@@ -749,7 +749,7 @@ addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',e=>{e.preventDefault();addFiles([...e.dataTransfer.files])});
 // ---- 自動保存とタブ ----
 // PDF本体（files）と書き込み（state）を、この端末のブラウザ内に保存する
-let docs=[],active=null,ready=false,busy=false,armed=null,lastSaved='',storeOk=true,closing=null;
+let docs=[],active=null,ready=false,busy=false,armed=null,storeOk=true,closing=null;
 const mem=new Map();
 let dbp=null;
 const openDB=()=>dbp||=new Promise((ok,ng)=>{const r=indexedDB.open('daihon-note',1);
@@ -809,13 +809,21 @@ function snapshot(){
   return{pages:pages.map(p=>({items:p.items,rot:p.rot||0,fold:p.fold||''})),current:visiblePage(),view:$('view').value,cover:$('cover').checked,zoom,pnum:numManual,
     names:$('names').value,colors:[...roleColor],marks};
 }
-// 変更があれば書き込みを保存する
+// 変更があれば書き込みを保存する。ページが多いと全体の保存には時間がかかるので、
+// ページを送っただけのときは、開いている位置だけを別に保存する
+let stale=true,lastPos='';
 function autosave(){
   if(!ready||!active||!pages.length)return;
-  const st=snapshot(),json=JSON.stringify(st);if(json===lastSaved)return;
-  lastSaved=json;mem.get(active).state=JSON.parse(json);put('state',active,mem.get(active).state);
+  const m=mem.get(active),pos={current:visiblePage(),zoom,view:$('view').value,cover:$('cover').checked},key=active+JSON.stringify(pos);
+  if(stale||!m.state){stale=false;m.state=snapshot();put('state',active,m.state);put('state','pos:'+active,pos);lastPos=key}
+  else if(key!==lastPos){lastPos=key;Object.assign(m.state,pos);put('state','pos:'+active,pos)}
 }
-setInterval(autosave,1000);
+// 画面を操作したら「変更あり」にする（ページ送りや、移動の道具でページをなぞる操作は除く）
+for(const type of['pointerup','click','change','input','keyup'])document.addEventListener(type,e=>{const t=e.target;
+  if(t.closest?.('.turn')||tool==='move'&&t.closest?.('#pages')&&!t.closest('.note,.dog,textarea'))return;stale=true},true);
+// 書いている最中の保存は、線が途切れる原因になるので、手が止まってから保存する（書き続けても20秒に1回は保存）
+let inking=false,inkAt=0,savedAt=0;
+setInterval(()=>{const now=Date.now();if((inking||now-inkAt<800)&&now-savedAt<20000)return;savedAt=now;autosave()},1000);
 addEventListener('pagehide',()=>{commit();autosave()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){commit();autosave()}});
 
@@ -842,7 +850,8 @@ async function switchTo(id){
     commit();autosave();if(active&&mem.has(active))Object.assign(mem.get(active),{history,redo:redoStack});
     ready=false;say('読み込み中…');
     let m=mem.get(id);
-    if(!m){const f=await idb('files','readonly',o=>o.get(id)),st=await idb('state','readonly',o=>o.get(id));if(!f)throw new Error('missing');m={bytes:f.bytes,state:st,history:[]};mem.set(id,m)}
+    if(!m){const f=await idb('files','readonly',o=>o.get(id)),st=await idb('state','readonly',o=>o.get(id));if(!f)throw new Error('missing');
+      const at=await idb('state','readonly',o=>o.get('pos:'+id)).catch(()=>null);if(st&&at)Object.assign(st,at);m={bytes:f.bytes,state:st,history:[]};mem.set(id,m)}
     const d=await pdfjsLib.getDocument({data:m.bytes.slice()}).promise,st=m.state;
     gen++;pages.forEach(unmount);$('pages').replaceChildren();
     await getMeta(id);
@@ -857,7 +866,7 @@ async function switchTo(id){
     $('empty').hidden=true;$('save').disabled=$('saveas').disabled=false;undoButtons();$('marksbtn').disabled=false;labelSave();
     setTool(tool);renderTabs();saveList();
     if($('view').value==='scroll')pages[current]?.el.scrollIntoView({block:'start'});
-    lastSaved=st?JSON.stringify(st):'';ready=true;
+    stale=!st;ready=true;
   }catch(e){say('このPDFは開けませんでした。');ready=!!doc}
   busy=false;
 }
@@ -941,6 +950,7 @@ async function removeTab(id){
   docs.splice(i,1);mem.delete(id);metas.delete(id);if(was){ready=false;active=null}
   for(const s of['files','state'])idb(s,'readwrite',o=>o.delete(id)).catch(()=>{});
   idb('state','readwrite',o=>o.delete('meta:'+id)).catch(()=>{});
+  idb('state','readwrite',o=>o.delete('pos:'+id)).catch(()=>{});
   if(was){closePager();if(docs.length)await switchTo(docs[Math.min(i,docs.length-1)].id);else showEmpty()}
   renderTabs();saveList();
 }
@@ -972,7 +982,7 @@ async function build(fresh){
     bind(p);dogEars(p);touch(p);next.push(p);box.append(el);
   }
   if(g!==gen)return;
-  pages.forEach(unmount);pages=next;layout();refreshVisible();
+  pages.forEach(unmount);pages=next;layout();refreshVisible();stale=true;
 }
 function shownRect(el){
   const r=el.getBoundingClientRect(),s=el.closest('.spread')?.getBoundingClientRect();
@@ -983,7 +993,7 @@ function mount(p){
   const under=document.createElement('canvas');under.width=p.w*p.r;under.height=p.h*p.r;p.under=under;p.el.prepend(under);
   p.task=p.page.render({canvasContext:under.getContext('2d'),viewport:p.page.getViewport({scale:p.s*p.r,rotation:p.rotation})});
   p.task.promise.catch(()=>{});
-  p.top.width=under.width;p.top.height=under.height;draw(p);
+  p.top.width=under.width;p.top.height=under.height;draw(p,true);
 }
 function unmount(p){
   if(!p.under)return;
@@ -1035,7 +1045,7 @@ let turnOn=true,turnPos={turnL:{x:.08,y:.86},turnR:{x:.92,y:.86}};
 try{turnOn=localStorage.getItem('turn')!=='0';Object.assign(turnPos,JSON.parse(localStorage.getItem('turnpos')))}catch(e){}
 // ---- ページの角を折る ----
 const folded=()=>pages.flatMap((p,i)=>p.fold?[i]:[]);
-function setFold(p,side){p.fold=p.fold?'':side;paintFold(p);foldBar()}
+function setFold(p,side){stale=true;p.fold=p.fold?'':side;paintFold(p);foldBar()}
 function paintFold(p){p.el.querySelectorAll('.dog').forEach(b=>{const on=p.fold===b.dataset.side;b.classList.toggle('on',on);
   b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',p.fold?'折った角を戻す':'このページの角を折る')})}
 function dogEars(p){
@@ -1129,6 +1139,8 @@ const spread=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)|
 const main=document.querySelector('main');
 main.addEventListener('touchstart',e=>{
   const t=e.touches;if(locked||zooming||!doc||t.length!==2||[...t].some(x=>x.touchType==='stylus'||x.target.closest?.('.note')))return;
+  // ペンシルで書いている最中や直後の2点の接触は手のひらなので、拡大・縮小にしない
+  if(penDown||Date.now()-penUp<400){e.preventDefault();rest=true;return}
   e.preventDefault();commit();pages.forEach(p=>p.cancelStroke?.());
   const x=(t[0].clientX+t[1].clientX)/2,y=(t[0].clientY+t[1].clientY)/2;
   // 指の中心にあるページと、その中の位置を覚える
@@ -1171,7 +1183,7 @@ for(const type of['gesturestart','gesturechange'])document.addEventListener(type
 const GRAIN={
   pencil:{unit:.4,alpha:1,cover:[.52,.08],cells:[[1,1,.55],[3,2,.3],[9,4,.15]],soft:.28},
   crayon:{unit:.5,alpha:.96,cover:[.3,.084],cells:[[2,2,.3],[5,4,.45],[12,9,.25]],soft:.07}};
-const TILE=256,heights={},tiles=new Map;
+const TILE=256,heights={},tiles=new Map,patterns=new WeakMap;
 function paperHeight(kind){
   if(heights[kind])return heights[kind];
   let seed=kind==='pencil'?7:19;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
@@ -1188,7 +1200,10 @@ function paperHeight(kind){
   return heights[kind]=h;
 }
 function grain(ctx,kind,color,level){
-  const key=kind+color+level,g=GRAIN[kind];let c=tiles.get(key);
+  const key=kind+color+level,g=GRAIN[kind];
+  let made=patterns.get(ctx);if(!made)patterns.set(ctx,made=new Map);
+  let pat=made.get(key);if(pat)return pat;
+  let c=tiles.get(key);
   if(!c){
     c=document.createElement('canvas');c.width=c.height=TILE;const x=c.getContext('2d');
     x.fillStyle=color;x.fillRect(0,0,1,1);let[r,gr,b]=x.getImageData(0,0,1,1).data;
@@ -1200,7 +1215,7 @@ function grain(ctx,kind,color,level){
     if(tiles.size>160)tiles.delete(tiles.keys().next().value);
     tiles.set(key,c);
   }
-  const pat=ctx.createPattern(c,'repeat');pat.setTransform(new DOMMatrix([g.unit,0,0,g.unit,0,0]));return pat;
+  pat=ctx.createPattern(c,'repeat');pat.setTransform(new DOMMatrix([g.unit,0,0,g.unit,0,0]));made.set(key,pat);return pat;
 }
 // [太さの割合, 横ずれ, 縦ずれ, 濃さの増減]。重ねることで縁がかすれる
 const LAYERS={pencil:[[1.15,0,0,-3],[.62,0,0,0]],crayon:[[.8,0,0,0],[.36,.33,-.2,-3],[.36,-.3,.26,-3],[.4,.04,.06,2]]};
@@ -1296,9 +1311,9 @@ function paint(ctx,items){
     ctx.restore();
   }
 }
-function draw(p){if(!p.under){if(!$('xpanel').hidden)refreshExtract();return}const c=p.top.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,p.top.width,p.top.height);c.scale(p.s*p.r,p.s*p.r);paint(c,p.items.filter(i=>i!==editing?.it&&i.type!=='note'));paint(c,p.hits||[]);renderNotes(p);if(!$('xpanel').hidden)refreshExtract();if(!$('panel').hidden)syncRoleChecks()}
+function draw(p,shown){if(!shown)stale=true;if(!p.under){if(!$('xpanel').hidden)refreshExtract();return}const c=p.top.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,p.top.width,p.top.height);c.scale(p.s*p.r,p.s*p.r);paint(c,p.items.filter(i=>i!==editing?.it&&i.type!=='note'));paint(c,p.hits||[]);renderNotes(p);if(!$('xpanel').hidden)refreshExtract();if(!$('panel').hidden)syncRoleChecks()}
 
-const snap=p=>({p:pages.indexOf(p),items:structuredClone(p.items),rot:p.rot});
+const snap=p=>({p:pages.indexOf(p),items:p.items.map(i=>i.type==='line'?{...i}:structuredClone(i)),rot:p.rot});
 function undoButtons(){$('undo').disabled=!history.length;$('redo').disabled=!redoStack.length}
 function remember(...ps){history.push(ps.map(snap));if(history.length>100)history.shift();dropped=redoStack;redoStack=[];undoButtons();dirty=true;armed=null}
 // 戻す・やり直し：片方の記録を取り出して当て、いまの状態をもう片方に積む
@@ -1328,8 +1343,11 @@ function hit(p,x,y,rad,skip){
   }
   return -1;
 }
+const r2=v=>Math.round(v*100)/100;
 const pos=(p,e)=>{const b=p.top.getBoundingClientRect();return[(e.clientX-b.left)/p.s,(e.clientY-b.top)/p.s]};
 
+const scratch=document.createElement('canvas');let penUp=0,penDown=false;
+for(const[type,down]of[['pointerdown',true],['pointerup',false],['pointercancel',false]])addEventListener(type,e=>{if(e.pointerType==='pen'){penDown=down;if(!down)penUp=Date.now()}},true);
 function bind(p){
   let line=null,drag=null,last=null,active=null,erased=false,from=null,ring=null;
   // 消しゴムは通った所をすき間なく消す。大きさは丸で表示する
@@ -1341,17 +1359,24 @@ function bind(p){
     for(let k=1;k<=n;k++)for(let i;(i=hit(p,a+(x-a)*k/n,b+(y-b)*k/n,r,isKept))>=0;){if(!erased){remember(p);erased=true}p.items.splice(i,1);gone=true}
     if(gone)draw(p);
   };
-  // 描いている間は、それまでの書き込みを1枚の画像にしておき、書きかけの線だけを描き直す
-  let below=null,frame=0;
-  const live=()=>{frame=0;if(!line)return;const c=p.top.getContext('2d');
-    if(!below){below=document.createElement('canvas');below.width=p.top.width;below.height=p.top.height;
-      const b=below.getContext('2d');b.scale(p.s*p.r,p.s*p.r);paint(b,p.items.filter(i=>i!==line&&i.type!=='note'));paint(b,p.hits||[])}
-    c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,p.top.width,p.top.height);c.drawImage(below,0,0);c.scale(p.s*p.r,p.s*p.r);paint(c,[line])};
+  // 書き始める前の画面を写しておき、書きかけの線のまわりだけを描き直す（書き込みが増えても重くならないように）
+  let below=false,frame=0,area=null;
+  const keep=()=>{if(scratch.width!==p.top.width||scratch.height!==p.top.height){scratch.width=p.top.width;scratch.height=p.top.height}
+    const b=scratch.getContext('2d');b.globalCompositeOperation='copy';b.drawImage(p.top,0,0);scratch.owner=p;below=true;area=null};
+  const live=()=>{frame=0;if(!line||!p.under)return;
+    if(!below||scratch.owner!==p)return draw(p);
+    const k=p.s*p.r,pad=line.w*6+8;
+    for(const[x,y]of line.pts)area=area?[Math.min(area[0],x-pad),Math.min(area[1],y-pad),Math.max(area[2],x+pad),Math.max(area[3],y+pad)]:[x-pad,y-pad,x+pad,y+pad];
+    const x=Math.max(0,Math.floor(area[0]*k)),y=Math.max(0,Math.floor(area[1]*k)),w=Math.min(p.top.width,Math.ceil(area[2]*k))-x,h=Math.min(p.top.height,Math.ceil(area[3]*k))-y;
+    if(w<=0||h<=0)return;
+    const c=p.top.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(x,y,w,h);c.drawImage(scratch,x,y,w,h,x,y,w,h);c.scale(k,k);paint(c,[line])};
+  const settle=()=>{inking=false;inkAt=Date.now();cancelAnimationFrame(frame);frame=0;below=false;area=null};
   // 2本指で触れたら、指で書き始めた線は取り消して、拡大・縮小にする
   p.cancelStroke=()=>{tap=null;if(line){const at=p.items.indexOf(line);if(at>=0)p.items.splice(at,1);history.pop();redoStack=dropped;undoButtons()}
-    cancelAnimationFrame(frame);frame=0;if(below)below.width=below.height=0;below=null;line=drag=active=from=null;ring?.remove();ring=null;if(p.under)draw(p)};
-  const end=e=>{if(e.pointerId===active){const drew=line;cancelAnimationFrame(frame);frame=0;if(below)below.width=below.height=0;below=null;
-    line=drag=active=from=null;ring?.remove();ring=null;if(drew)draw(p)}};
+    if(active!==null)settle();line=drag=active=from=null;ring?.remove();ring=null;if(p.under)draw(p)};
+  const end=e=>{if(e.pointerId!==active)return;if(e.pointerType==='pen')penUp=Date.now();
+    if(line){live();if(!$('xpanel').hidden)refreshExtract();if(!$('panel').hidden)syncRoleChecks()}
+    settle();line=drag=active=from=null;ring?.remove();ring=null};
   // 上の角を軽くタップすると折る。ペンシルで書いている間の接触は、書き込みにする
   let tap=null,foldedAt=0;
   p.top.addEventListener('pointerdown',e=>{
@@ -1367,14 +1392,16 @@ function bind(p){
     // ペンシルを使うときは、指で触れても書かない
     if(drawing()&&e.pointerType==='touch'&&$('penonly').checked)return;
     if(active!==null&&e.pointerType!=='pen')return;
+    // 手のひらを置いて始まりかけた拡大・縮小は、ペンシルが触れたら取りやめる
+    if(e.pointerType==='pen'&&pinch){pinch=null;$('pages').style.transform=''}
     const[x,y]=pos(p,e);
     if(tool==='pen'||tool==='marker'||tool==='white'){e.preventDefault();remember(p);
       const kind=tool==='pen'?$('pentype').value:$('straight').checked?'straight':'ball',style=tool==='pen'?lineStyle():'';
-      line={type:'line',marker:tool==='marker',tape:tool==='white',kind,...(style&&style!=='free'?{style}:{}),color:tool==='white'?'#ffffff':color,w:widths[tool]*(kind==='brush'?1.6:1),pts:[[x,y,...(GRAIN[kind]?touchOf(e,kind,0):[1])]]};last=e.timeStamp;p.items.push(line)}
+      line={type:'line',marker:tool==='marker',tape:tool==='white',kind,...(style&&style!=='free'?{style}:{}),color:tool==='white'?'#ffffff':color,w:widths[tool]*(kind==='brush'?1.6:1),pts:[[x,y,...(GRAIN[kind]?touchOf(e,kind,0):[1])].map(r2)]};last=e.timeStamp;keep();p.items.push(line)}
     else if(tool==='erase'){erased=false;from=null;erase(x,y)}
     else if(tool==='move'){const it=p.items[hit(p,x,y)];if(it?.type!=='text')return;e.preventDefault();remember(p);const cur=p.items[p.items.indexOf(it)];drag={it:cur,dx:x-cur.x,dy:y-cur.y}}
     else return;
-    active=e.pointerId;p.top.setPointerCapture(e.pointerId);draw(p);
+    active=e.pointerId;inking=true;p.top.setPointerCapture(e.pointerId);if(line)live();else draw(p);
   });
   p.top.addEventListener('pointermove',e=>{
     if(e.pointerId!==active)return;const[x,y]=pos(p,e);
@@ -1385,7 +1412,7 @@ function bind(p){
         let ex=x,ey=y;
         // 蛍光ペンは、ほぼ横・ほぼ縦なら、まっすぐそろえる
         if(line.marker||line.tape){const[a,b]=line.pts[0];if(Math.abs(y-b)<Math.abs(x-a)*.14)ey=b;else if(Math.abs(x-a)<Math.abs(y-b)*.14)ex=a}
-        line.pts[1]=[ex,ey]}
+        line.pts[1]=[ex,ey].map(r2)}
       else{const prev=line.pts.at(-1);let f=1;
         if(line.kind==='brush'){
           // ペン入力は筆圧、指やマウスは速さ（速いほど細い）で太さを決める
@@ -1396,7 +1423,7 @@ function bind(p){
         if(GRAIN[line.kind]){
           const speed=Math.hypot(x-prev[0],y-prev[1])*p.s/Math.max(8,e.timeStamp-last);
           rest=touchOf(e,line.kind,speed).map((v,i)=>(prev[i+2]??v)*.55+v*.45)}
-        last=e.timeStamp;line.pts.push([x,y,...rest])}
+        last=e.timeStamp;line.pts.push([x,y,...rest].map(r2))}
       frame||=requestAnimationFrame(live);
     }else{drag.it.x=x-drag.dx;drag.it.y=y-drag.dy;draw(p)}
   });
@@ -1920,7 +1947,7 @@ function applyMarks(add,pick){
   if(changed.length){remember(...changed);pages.forEach((p,i)=>{if(changed.includes(p)){p.items=[...p.items.filter(x=>!pick(x)),...add[i]];draw(p)}})}
 }
 let roleQueue=Promise.resolve();
-const queue=fn=>roleQueue=roleQueue.then(fn).catch(()=>{$('result').textContent='うまくできませんでした。もう一度試してください。'});
+const queue=fn=>roleQueue=roleQueue.then(fn).then(()=>{stale=true}).catch(()=>{$('result').textContent='うまくできませんでした。もう一度試してください。'});
 // 1人分だけ付ける・消す。長い役名との取り違えを防ぐため、照合はほかの役も含めて行う
 function toggleRole(n,on){
   const k=clean(n),mine=i=>i.auto&&clean(i.role)===k,d=doc;
@@ -2266,14 +2293,19 @@ async function exportPdf(only,label,as){
     if(!handle&&canPick){handle=await showSaveFilePicker({suggestedName:filename,types:[{description:'PDF',accept:{'application/pdf':['.pdf']}}]});filename=handle.name}
     say('PDFを作成中…');
     const{PDFDocument,degrees}=PDFLib,out=await PDFDocument.load(bytes);
+    const wanted=i=>!only||only.includes(i),total=pages.filter((p,i)=>p.items.length&&wanted(i)).length;let done=0;
     for(let i=0;i<pages.length;i++){
       const p=pages[i],vp=p.page.getViewport({scale:1,rotation:(p.page.rotate+p.rot)%360});
       if(p.rot)out.getPage(i).setRotation(degrees(vp.rotation));
-      if(!p.items.length)continue;
-      const{width:w,height:h}=vp,k=Math.min(3,3000/Math.max(w,h)),c=document.createElement('canvas');
+      if(!p.items.length||!wanted(i))continue;
+      // 書き込みのあるページが多いときは、画像を少し粗くして、時間と容量をおさえる
+      const{width:w,height:h}=vp,k=Math.min(total>60?2:3,3000/Math.max(w,h)),c=document.createElement('canvas');
       c.width=w*k;c.height=h*k;const x=c.getContext('2d');x.scale(k,k);paint(x,p.items);
-      const img=await out.embedPng(c.toDataURL('image/png'));c.width=c.height=0;const [px,py]=vp.convertToPdfPoint(0,h);
+      const png=await new Promise((ok,ng)=>c.toBlob(v=>v?ok(v):ng(new Error('png')),'image/png'));c.width=c.height=0;
+      const img=await out.embedPng(await png.arrayBuffer()),[px,py]=vp.convertToPdfPoint(0,h);
       out.getPage(i).drawImage(img,{x:px,y:py,width:w,height:h,rotate:degrees(vp.rotation)});
+      await img.embed(); // ここで圧縮して取り込み、元の画像は手放す
+      say('PDFを作成中… '+(++done)+' / '+total+'ページ');
     }
     let result=out;
     if(only){result=await PDFDocument.create();(await result.copyPages(out,only)).forEach(pg=>result.addPage(pg))}
