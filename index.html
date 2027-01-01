@@ -255,7 +255,7 @@ body.locked::after{content:'';position:fixed;inset:0;border:4px solid #d92d20;po
     <button class="tb" id="mini" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14"/><path class="fold-up" d="M6 17l6-6 6 6"/><path class="fold-down" d="M6 11l6 6 6-6"/></svg><span><b id="minilabel">たたむ</b></span></button>
   </div>
   <div id="optrow" hidden>
-  <select id="pentype" aria-label="ペンの種類" hidden><option value="pencil">鉛筆</option><option value="ball">ボールペン</option><option value="crayon">クレヨン</option></select>
+  <select id="pentype" aria-label="ペンの種類" hidden><option value="pencil">鉛筆</option><option value="ball">ボールペン</option></select>
   <span id="linestyle" role="group" aria-label="線の形" hidden></span>
   <label id="straightbox" hidden><input type="checkbox" id="straight" checked> 直線</label>
   <label id="vbox" hidden><input type="checkbox" id="vtext"> 縦書き</label>
@@ -457,7 +457,7 @@ function showStyles(){
     c.onchange=()=>{lineStyles[$('pentype').value]=c.checked?k:'free';try{localStorage.setItem('linestyle',JSON.stringify(lineStyles));localStorage.setItem('pentype',$('pentype').value)}catch(e){}showStyles()};label.append(c,' '+name);return label}));
 }
 showStyles();
-// ペンの太さは、種類（鉛筆・ボールペン・クレヨン）ごとに覚える
+// ペンの太さは、種類（鉛筆・ボールペン）ごとに覚える
 const penWidths=Object.fromEntries([...$('pentype').options].map(o=>[o.value,widths.pen]));
 try{Object.assign(penWidths,JSON.parse(localStorage.getItem('penwidths')))}catch(e){}
 widths.pen=penWidths[$('pentype').value];
@@ -1329,6 +1329,32 @@ const isKept=it=>it.type!=='text'&&(it.tape?keepMarks.tape:!!it.marker&&keepMark
 document.querySelectorAll('[data-keep]').forEach(c=>{c.checked=!!keepMarks[c.dataset.keep];c.onchange=()=>{
   keepMarks[c.dataset.keep]=c.checked;document.querySelectorAll('[data-keep="'+c.dataset.keep+'"]').forEach(x=>x.checked=c.checked);
   try{localStorage.setItem('keepmarks',JSON.stringify(keepMarks))}catch(e){}}});
+// 線が通っている四角い範囲（点の列ごとに一度だけ調べる）
+const boxes=new WeakMap;
+function lineBox(pts){let b=boxes.get(pts);if(b)return b;
+  b=[Infinity,Infinity,-Infinity,-Infinity];
+  for(const[x,y]of pts){if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;if(x>b[2])b[2]=x;if(y>b[3])b[3]=y}
+  boxes.set(pts,b);return b}
+// 書き込みが画面で占める範囲（太さや模様のはみ出しも含めて、広めに取る）
+function itemBox(c,it){
+  if(it.type==='text'){const[w,h]=textBox(c,it),r=Math.hypot(w,h)+it.size;return[it.x-r,it.y-r,it.x+r,it.y+r]}
+  const b=lineBox(it.pts),m=it.w*6+8;return[b[0]-m,b[1]-m,b[2]+m,b[3]+m];
+}
+const merge=(a,b)=>a?[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]:b;
+// ページの一部分だけを描き直す。書き込みがたくさんあっても、その範囲にかかるものだけを描くので速い
+function repaint(p,area){
+  stale=true;if(!p.under)return;
+  const c=p.top.getContext('2d'),k=p.s*p.r,x=Math.max(0,Math.floor(area[0]*k)),y=Math.max(0,Math.floor(area[1]*k)),
+    w=Math.min(p.top.width,Math.ceil(area[2]*k))-x,h=Math.min(p.top.height,Math.ceil(area[3]*k))-y;
+  if(w<=0||h<=0)return;
+  // 別の画面に描いてから、その範囲だけを写す（範囲の境目で、線の端が欠けないように）
+  if(scratch.width!==p.top.width||scratch.height!==p.top.height){scratch.width=p.top.width;scratch.height=p.top.height}
+  scratch.owner=null;
+  const d=scratch.getContext('2d');d.globalCompositeOperation='source-over';d.setTransform(1,0,0,1,0,0);d.clearRect(x,y,w,h);d.scale(k,k);
+  const near=it=>{const b=itemBox(d,it);return b[0]*k<=x+w&&b[2]*k>=x&&b[1]*k<=y+h&&b[3]*k>=y};
+  paint(d,p.items.filter(it=>it!==editing?.it&&it.type!=='note'&&near(it)));paint(d,(p.hits||[]).filter(near));
+  c.setTransform(1,0,0,1,0,0);c.clearRect(x,y,w,h);c.drawImage(scratch,x,y,w,h,x,y,w,h);
+}
 function hit(p,x,y,rad,skip){
   const pad=rad??4;
   const c=p.top.getContext('2d');
@@ -1337,7 +1363,8 @@ function hit(p,x,y,rad,skip){
     if(it.type==='text'){const[w,h]=textBox(c,it);
       const a=-(it.rot||0)*Math.PI/180,dx=x-it.x,dy=y-it.y,u=dx*Math.cos(a)-dy*Math.sin(a),v=dx*Math.sin(a)+dy*Math.cos(a);
       if(u>=-pad&&u<=w+pad&&v>=-pad&&v<=h+pad)return i}
-    else{const lim=it.w*(it.kind==='crayon'?1.35:.5)+(rad??6/p.s);
+    else{const lim=it.w*(it.kind==='crayon'?1.35:.5)+(rad??6/p.s),b=lineBox(it.pts);
+      if(x<b[0]-lim||x>b[2]+lim||y<b[1]-lim||y>b[3]+lim)continue; // 離れた線は、点まで調べない
       for(let j=0;j<it.pts.length;j++){const[a,b]=it.pts[j],[d,e]=it.pts[j+1]||it.pts[j],dx=d-a,dy=e-b,t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));
         if(Math.hypot(x-a-t*dx,y-b-t*dy)<=lim)return i}}
   }
@@ -1355,10 +1382,13 @@ function bind(p){
     const r=widths.erase/2/p.s,[a,b]=from||[x,y],n=Math.max(1,Math.ceil(Math.hypot(x-a,y-b)/r));from=[x,y];
     if(!ring){ring=document.createElement('div');ring.className='ering';p.el.append(ring)}
     Object.assign(ring.style,{width:widths.erase+'px',height:widths.erase+'px',left:x*p.s-widths.erase/2+'px',top:y*p.s-widths.erase/2+'px'});
-    let gone=false;
-    for(let k=1;k<=n;k++)for(let i;(i=hit(p,a+(x-a)*k/n,b+(y-b)*k/n,r,isKept))>=0;){if(!erased){remember(p);erased=true}p.items.splice(i,1);gone=true}
-    if(gone)draw(p);
+    const c=p.top.getContext('2d');
+    for(let k=1;k<=n;k++)for(let i;(i=hit(p,a+(x-a)*k/n,b+(y-b)*k/n,r,isKept))>=0;){if(!erased){remember(p);erased=true}worn=merge(worn,itemBox(c,p.items[i]));p.items.splice(i,1)}
+    // 描き直しは画面の更新に合わせて1回だけ
+    if(worn&&!wipe)wipe=requestAnimationFrame(sweep);
   };
+  let worn=null,wipe=0;
+  const sweep=()=>{cancelAnimationFrame(wipe);wipe=0;if(worn){repaint(p,worn);worn=null}};
   // 書き始める前の画面を写しておき、書きかけの線のまわりだけを描き直す（書き込みが増えても重くならないように）
   let below=false,frame=0,area=null;
   const keep=()=>{if(scratch.width!==p.top.width||scratch.height!==p.top.height){scratch.width=p.top.width;scratch.height=p.top.height}
@@ -1370,12 +1400,13 @@ function bind(p){
     const x=Math.max(0,Math.floor(area[0]*k)),y=Math.max(0,Math.floor(area[1]*k)),w=Math.min(p.top.width,Math.ceil(area[2]*k))-x,h=Math.min(p.top.height,Math.ceil(area[3]*k))-y;
     if(w<=0||h<=0)return;
     const c=p.top.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(x,y,w,h);c.drawImage(scratch,x,y,w,h,x,y,w,h);c.scale(k,k);paint(c,[line])};
-  const settle=()=>{inking=false;inkAt=Date.now();cancelAnimationFrame(frame);frame=0;below=false;area=null};
+  const settle=()=>{sweep();inking=false;inkAt=Date.now();cancelAnimationFrame(frame);frame=0;below=false;area=null};
   // 2本指で触れたら、指で書き始めた線は取り消して、拡大・縮小にする
   p.cancelStroke=()=>{tap=null;if(line){const at=p.items.indexOf(line);if(at>=0)p.items.splice(at,1);history.pop();redoStack=dropped;undoButtons()}
     if(active!==null)settle();line=drag=active=from=null;ring?.remove();ring=null;if(p.under)draw(p)};
   const end=e=>{if(e.pointerId!==active)return;if(e.pointerType==='pen')penUp=Date.now();
-    if(line){live();if(!$('xpanel').hidden)refreshExtract();if(!$('panel').hidden)syncRoleChecks()}
+    if(line)live();if(line||erased){if(!$('xpanel').hidden)refreshExtract();if(!$('panel').hidden)syncRoleChecks()}
+    erased=false;
     settle();line=drag=active=from=null;ring?.remove();ring=null};
   // 上の角を軽くタップすると折る。ペンシルで書いている間の接触は、書き込みにする
   let tap=null,foldedAt=0;
@@ -1412,7 +1443,7 @@ function bind(p){
         let ex=x,ey=y;
         // 蛍光ペンは、ほぼ横・ほぼ縦なら、まっすぐそろえる
         if(line.marker||line.tape){const[a,b]=line.pts[0];if(Math.abs(y-b)<Math.abs(x-a)*.14)ey=b;else if(Math.abs(x-a)<Math.abs(y-b)*.14)ex=a}
-        line.pts[1]=[ex,ey].map(r2)}
+        line.pts[1]=[ex,ey].map(r2);boxes.delete(line.pts)}
       else{const prev=line.pts.at(-1);let f=1;
         if(line.kind==='brush'){
           // ペン入力は筆圧、指やマウスは速さ（速いほど細い）で太さを決める
@@ -1423,7 +1454,7 @@ function bind(p){
         if(GRAIN[line.kind]){
           const speed=Math.hypot(x-prev[0],y-prev[1])*p.s/Math.max(8,e.timeStamp-last);
           rest=touchOf(e,line.kind,speed).map((v,i)=>(prev[i+2]??v)*.55+v*.45)}
-        last=e.timeStamp;line.pts.push([x,y,...rest].map(r2))}
+        last=e.timeStamp;line.pts.push([x,y,...rest].map(r2));boxes.delete(line.pts)}
       frame||=requestAnimationFrame(live);
     }else{drag.it.x=x-drag.dx;drag.it.y=y-drag.dy;draw(p)}
   });
@@ -1639,8 +1670,7 @@ function noteEl(p,it){
   // 消しゴムは、触れた線を1本ずつ消す。打った文字は「文字」で直す
   const rub=e=>{const[x,y]=at(e),r=widths.erase/2/(noteSize(it).u*p.s),rest=it.ink.filter(l=>isKept(l)||!nearInk(l,x,y,r));
     const gone=noteTextAt(c.getContext('2d'),it,x,y,r);
-    if(rest.length!==it.ink.length||gone>=0){if(!kept){remember(p);kept=true}it.ink=rest;if(gone>=0)it.texts=it.texts.filter((_,i)=>i!==gone)}
-    paintInk(el,it)};
+    if(rest.length!==it.ink.length||gone>=0){if(!kept){remember(p);kept=true}it.ink=rest;if(gone>=0)it.texts=it.texts.filter((_,i)=>i!==gone);paintInk(el,it)}};
   let moving=null;
   c.addEventListener('click',()=>{if(tool==='text')say('付箋の文字は、付箋の「文字」ボタンで入力します')});
   c.addEventListener('pointerdown',e=>{if(e.button>0||!e.isPrimary)return;
