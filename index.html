@@ -1392,7 +1392,7 @@ function bind(p){
   // 書き始める前の画面を写しておき、書きかけの線のまわりだけを描き直す（書き込みが増えても重くならないように）
   let below=false,frame=0,area=null;
   const keep=()=>{if(scratch.width!==p.top.width||scratch.height!==p.top.height){scratch.width=p.top.width;scratch.height=p.top.height}
-    const b=scratch.getContext('2d');b.globalCompositeOperation='copy';b.drawImage(p.top,0,0);scratch.owner=p;below=true;area=null};
+    const b=scratch.getContext('2d');b.setTransform(1,0,0,1,0,0);b.globalCompositeOperation='copy';b.drawImage(p.top,0,0);scratch.owner=p;below=true;area=null};
   const live=()=>{frame=0;if(!line||!p.under)return;
     if(!below||scratch.owner!==p)return draw(p);
     const k=p.s*p.r,pad=line.w*6+8;
