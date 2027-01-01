@@ -283,7 +283,7 @@ body.locked::after{content:'';position:fixed;inset:0;border:4px solid #d92d20;po
     <button class="tb" id="turnbtn" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg><span>送り</span></button>
     <button class="tb" id="custom"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0M16 4v4M8 10v4M18 16v4"/></svg><span>配置</span></button>
     <button class="tb" id="pinbtn" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 3 4H7l3-4zM12 14v6"/></svg><span id="pinlabel">固定</span></button>
-  <select id="view" aria-label="表示方法" hidden><option value="scroll">縦スクロール</option><option value="rtl">右綴じ（右→左）</option><option value="ltr">左綴じ（左→右）</option></select>
+  <select id="view" aria-label="表示方法" hidden><option value="scroll">縦スクロール</option><option value="rtl">右綴じ（右→左）</option><option value="ltr">左綴じ（左→右）</option><option value="hrtl">左スクロール（右→左に読む）</option><option value="hltr">右スクロール（左→右に読む）</option></select>
   <label id="coverbox" hidden><input type="checkbox" id="cover" checked> 1ページ目は単独</label>
   </div>
   <div id="msg" role="status"></div>
@@ -327,6 +327,9 @@ main{padding:16px;overflow-x:auto;min-height:70vh}
 .page textarea.tate{writing-mode:vertical-rl;-webkit-writing-mode:vertical-rl}
 .page textarea{position:absolute;background:#fffc;border:1px dashed var(--ac);padding:0;margin:0;resize:none;overflow:hidden;white-space:pre;font-family:sans-serif;line-height:1.3;outline:0}
 #pages.book{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;align-items:flex-start}
+/* 横スクロール：ページを横一列に並べて、めくらずに流して読む */
+#pages.book.strip{scroll-snap-type:none;gap:10px}
+#pages.book.strip .spread{flex:0 0 auto;scroll-snap-align:none}
 .spread{flex:0 0 100%;min-width:0;display:flex;overflow:auto;scroll-snap-align:start;max-height:var(--h)}
 .spread>.page{flex:none;margin:0;box-shadow:0 1px 6px #0003}
 .spread>.page:first-child{margin-left:auto}.spread>.page:last-child{margin-right:auto}
@@ -1010,20 +1013,25 @@ addEventListener('scroll',refreshVisible,{passive:true,capture:true});
 addEventListener('resize',refreshVisible);
 // ---- 右綴じ・左綴じ ----
 let current=0,filter=null; // いま開いているページ（0始まり）
-const twoUp=()=>innerWidth>=700&&innerWidth>innerHeight;
+const isStrip=()=>['hrtl','hltr'].includes($('view').value); // 横スクロール
+const dirOf=()=>['rtl','hrtl'].includes($('view').value)?'rtl':'ltr'; // 読み進める向き
+const twoUp=()=>!isStrip()&&innerWidth>=700&&innerWidth>innerHeight;
 function layout(){
   const mode=$('view').value,box=$('pages'),book=mode!=='scroll';
   pages.forEach((p,i)=>p.el.dataset.n=pageNum(i));
   const list=filter?filter.map(i=>pages[i]):pages;
   $('filterbar').hidden=!filter;box.classList.toggle('filtered',!!filter);
   if(filter)$('filterinfo').textContent='抜き出し表示中：'+filter.length+'枚';
-  box.classList.toggle('book',book);box.dir=book?mode:'ltr';$('nav').hidden=!book||isTouch;$('coverbox').hidden=!book;placeTurn();
-  if(!book){box.replaceChildren(...list.map(p=>p.el));refreshVisible();return}
+  const fromBook=box.classList.contains('book');
+  box.classList.toggle('book',book);box.classList.toggle('strip',isStrip());box.dir=book?dirOf():'ltr';$('nav').hidden=!book||isTouch;$('coverbox').hidden=!book||isStrip();placeTurn();
+  if(!book){box.replaceChildren(...list.map(p=>p.el));
+    if(fromBook&&current>0)pages[current]?.el.scrollIntoView({block:'start'}); // 開いていたページのまま、縦スクロールに切り替える
+    refreshVisible();return}
   box.style.setProperty('--h',(isFull()?innerHeight-headH():Math.max(240,innerHeight-headH()-80))+'px');
   const groups=[],two=twoUp();
   for(let i=0;i<list.length;){const n=two&&!(list[i]===pages[0]&&$('cover').checked)?2:1;groups.push(list.slice(i,i+n));i+=n}
-  box.replaceChildren(...groups.map(g=>{const d=document.createElement('div');d.className='spread';d.dir=mode;d.nums=g.map(p=>pages.indexOf(p));d.append(...g.map(p=>p.el));return d}));
-  $('left').textContent=mode==='rtl'?'◀ 次へ':'◀ 前へ';$('right').textContent=mode==='rtl'?'前へ ▶':'次へ ▶';
+  box.replaceChildren(...groups.map(g=>{const d=document.createElement('div');d.className='spread';d.dir=dirOf();d.nums=g.map(p=>pages.indexOf(p));d.append(...g.map(p=>p.el));return d}));
+  $('left').textContent=dirOf()==='rtl'?'◀ 次へ':'◀ 前へ';$('right').textContent=dirOf()==='rtl'?'前へ ▶':'次へ ▶';
   show(spreadOf(current),'instant');
   refreshVisible();
 }
@@ -1037,9 +1045,14 @@ function show(k,behavior='smooth'){
 let settle;
 $('pages').addEventListener('scroll',()=>{clearTimeout(settle);settle=setTimeout(()=>{
   if($('view').value==='scroll')return;const box=$('pages').getBoundingClientRect();
-  const d=spreads().sort((a,b)=>Math.abs(a.getBoundingClientRect().left-box.left)-Math.abs(b.getBoundingClientRect().left-box.left))[0];
+  // 読み始める側の端にいちばん近いページを、いま開いているページにする
+  const edge=dirOf()==='rtl'?'right':'left',far=d=>Math.abs(d.getBoundingClientRect()[edge]-box[edge]);
+  if(isStrip()){const el=$('pages'),cur=spreads()[spreadOf(current)]?.getBoundingClientRect(),
+    end=Math.abs(el.scrollLeft)+el.clientWidth>=el.scrollWidth-2;
+    if(end&&cur&&cur.left>=box.left-2&&cur.right<=box.right+2)return;} // いちばん後ろでは、開いたページのままにする
+  const d=spreads().sort((a,b)=>far(a)-far(b))[0];
   if(d){current=d.nums[0];label(d)}},120)});
-function turn(side){commit();const step=(side==='left')===($('view').value==='rtl')?1:-1;show(spreadOf(current)+step)}
+function turn(side){commit();const step=(side==='left')===(dirOf()==='rtl')?1:-1;show(spreadOf(current)+step)}
 $('left').onclick=()=>turn('left');$('right').onclick=()=>turn('right');
 let turnOn=true,turnPos={turnL:{x:.08,y:.86},turnR:{x:.92,y:.86}};
 try{turnOn=localStorage.getItem('turn')!=='0';Object.assign(turnPos,JSON.parse(localStorage.getItem('turnpos')))}catch(e){}
@@ -1066,7 +1079,7 @@ function placeTurn(){
   foldBar();
   const mode=$('view').value,scroll=mode==='scroll';
   for(const id of['turnL','turnR']){
-    const b=$(id),left=id==='turnL',next=scroll?!left:(left===(mode==='rtl'));
+    const b=$(id),left=id==='turnL',next=scroll?!left:(left===(dirOf()==='rtl'));
     b.hidden=!(turnOn||locked)||!doc;b.classList.toggle('updown',scroll);b.setAttribute('aria-label',next?'次のページへ':'前のページへ');
   }
   moveTurn();
@@ -1171,7 +1184,8 @@ async function zoomTo(next,{x,y,at,fx,fy}){
   try{zoom=next;current=at;await build()}finally{$('pages').style.transform='';zooming=false}
   const el=pages[at]?.el;if(!el?.isConnected)return;
   const box=el.closest('.spread'),dx=()=>{const r=el.getBoundingClientRect();return r.left+fx*r.width-x},dy=()=>{const r=el.getBoundingClientRect();return r.top+fy*r.height-y};
-  if(box){box.scrollIntoView({behavior:'instant',block:'nearest',inline:'start'});if(zoom>1){box.scrollLeft+=dx();box.scrollTop+=dy()}}
+  if(box){box.scrollIntoView({behavior:'instant',block:'nearest',inline:'start'});
+    if(isStrip()){$('pages').scrollLeft+=dx();box.scrollTop+=dy()}else if(zoom>1){box.scrollLeft+=dx();box.scrollTop+=dy()}}
   else{main.scrollLeft+=dx();scrollBy({top:dy(),behavior:'instant'})} // 横は main、縦はページ全体が動く
   refreshVisible();
 }
@@ -2142,7 +2156,7 @@ async function drawThumb(box,i){
 }
 function fillGrid(list,counts){
   thumbs?.disconnect();
-  $('grid').dir=$('view').value==='rtl'?'rtl':'ltr';
+  $('grid').dir=dirOf();
   thumbs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){thumbs.unobserve(e.target);drawThumb(e.target,+e.target.dataset.i).catch(()=>{})}}),{root:$('grid'),rootMargin:'300px'});
   $('grid').replaceChildren(...list.map(i=>{
     const b=document.createElement('button'),box=document.createElement('div'),cap=document.createElement('span'),p=pages[i];
@@ -2340,7 +2354,7 @@ async function exportPdf(only,label,as){
     let result=out;
     if(only){result=await PDFDocument.create();(await result.copyPages(out,only)).forEach(pg=>result.addPage(pg))}
     const mode=$('view').value;
-    if(mode!=='scroll')result.catalog.getOrCreateViewerPreferences().setReadingDirection(mode==='rtl'?PDFLib.ReadingDirection.R2L:PDFLib.ReadingDirection.L2R);
+    if(mode!=='scroll')result.catalog.getOrCreateViewerPreferences().setReadingDirection(dirOf()==='rtl'?PDFLib.ReadingDirection.R2L:PDFLib.ReadingDirection.L2R);
     // あとで編集できるように、書き込み前のPDF（抜き出しはそのページだけ）とデータを添付する
     let original=bytes;
     if(only){const o=await PDFDocument.create();(await o.copyPages(await PDFDocument.load(bytes),only)).forEach(pg=>o.addPage(pg));original=await o.save()}
