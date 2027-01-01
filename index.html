@@ -61,8 +61,7 @@ body.mini[data-side=right] main{padding-right:58px}
 body.mini[data-side=top] main{padding-top:58px}
 body.mini[data-side=bottom] main{padding-bottom:58px}
 .mini #save{display:flex!important}
-#pinbtn{display:none}
-.mini #pinbtn{display:flex}
+header:not(.mini).pinned #menu{max-height:30vh;overflow:auto}
 header.mini.pinned #menu{left:0;right:0;top:0;bottom:auto;width:auto;max-height:45vh;border-radius:0;border-width:0 0 1px;padding:4px 6px}
 .mini #bar{max-height:calc(100vh - 14px - var(--pin,0px))}
 .mini[data-side=left] :is(#optrow,#panel,#rpanel,#xpanel),.mini[data-side=right] :is(#optrow,#panel,#rpanel,#xpanel){top:calc(8px + var(--pin,0px));max-height:calc(100vh - 90px - var(--pin,0px))}
@@ -214,16 +213,19 @@ input[type=color]{width:36px;height:32px;padding:2px;background:var(--bar);borde
 .editor .list>.zone{display:flex;align-items:stretch;flex-direction:column;gap:4px;min-height:44px;flex:none}
 .editor .zone:empty{border:1px dashed var(--line);border-radius:8px}
 .editor .zone:empty::after{content:'ここへ移動';margin:auto;font-size:13px;opacity:.6}
-.editor .zone .item{display:flex;align-items:center;gap:6px;min-height:44px;padding-left:8px;border:1px solid var(--line);border-radius:8px;background:var(--bar);text-align:left}
+.editor :is(.zone,.gzone) .item{display:flex;align-items:center;gap:6px;min-height:44px;padding-left:8px;border:1px solid var(--line);border-radius:8px;background:var(--bar);text-align:left}
+.editor .gzone .item span{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
+.editor .gzone .item small{font-size:11px;opacity:.6}
+.editor .list>.gzone{display:flex;flex-direction:column;align-items:stretch;gap:4px;flex:none}
 .editor .zone .item span{flex:1;white-space:nowrap;display:flex;align-items:center;gap:8px}
 .editor .zone .item svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.editor .zone .drag{width:56px;min-height:44px;border:0;background:transparent;font-size:22px;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.editor :is(.zone,.gzone) .drag{width:56px;min-height:44px;border:0;background:transparent;font-size:22px;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .ask>div.editor:has(.zone){width:min(440px,94vw);max-width:none;box-sizing:border-box}
 .editor .zone .item .where{flex:none;width:48px;min-height:44px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;font-size:11px;white-space:nowrap}
 .editor .zone .item .where input{width:22px;height:22px;margin:0}
 .editor .zone .item .drag{width:44px;flex:none}
-.editor .zone .item.dragging{border-color:var(--ac);box-shadow:0 4px 12px #0004;background:var(--ac);color:#fff}
-.editor .zone .item.dragging .drag{color:#fff}
+.editor :is(.zone,.gzone) .item.dragging{border-color:var(--ac);box-shadow:0 4px 12px #0004;background:var(--ac);color:#fff}
+.editor :is(.zone,.gzone) .item.dragging .drag{color:#fff}
 #lockbtn{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 #lockbtn .lock-shut,#lockbtn[aria-pressed=true] .lock-open{display:none}
 #lockbtn[aria-pressed=true] .lock-shut{display:inline}
@@ -527,16 +529,17 @@ function fullscreen(on){
     f?.call(on?el:d)?.catch?.(()=>{})}catch(e){}
 }
 const headH=()=>{const h=document.querySelector('header');return h.classList.contains('mini')?pinH:h.offsetHeight};
-// たたんでいる間、メニューをツールバーがあった画面の上に出したままにできる
-let pinOn=false,pinHidden=false,pinH=0;
+// メニューを出したままにできる。たたんでいる間は、ツールバーがあった画面の上に出る
+let pinOn=false,pinHidden=false,pinH=0,pinMenuH=0;
 try{pinOn=localStorage.getItem('pinmenu')==='1'}catch(e){}
-const pinned=()=>pinOn&&!pinHidden&&document.body.classList.contains('mini');
+const pinned=()=>pinOn&&!pinHidden;
 function syncPin(){
   const on=pinned()&&!$('menu').hidden,hd=document.querySelector('header');
   if(hd.classList.contains('pinned')!==on){hd.classList.toggle('pinned',on);document.body.classList.toggle('pinned',on)}
-  const h=on?$('menu').offsetHeight:0;
+  // pinH は、たたんでいるときに画面の上をふさぐ高さ
+  const mh=on?$('menu').offsetHeight:0,h=document.body.classList.contains('mini')?mh:0,menuChanged=mh!==pinMenuH;pinMenuH=mh;
   $('pinbtn').setAttribute('aria-pressed',pinOn);$('pinlabel').textContent=pinOn?'固定中':'固定';
-  if(h===pinH)return false;
+  if(h===pinH&&!menuChanged)return false;
   pinH=h;document.documentElement.style.setProperty('--pin',h+'px');placeBar();moveTurn();return true;
 }
 function setMenu(open){open=open||pinned();$('menu').hidden=!open;$('menubtn').setAttribute('aria-expanded',open);$('menubtn').setAttribute('aria-pressed',open);syncPin()}
@@ -544,15 +547,15 @@ function setMenu(open){open=open||pinned();$('menu').hidden=!open;$('menubtn').s
 // 上に出たメニューの下に、ページの先頭が隠れないようにして表示する
 function showTop(i){const el=pages[i]?.el;if(!el)return;if(!i)return scrollTo(0,0);el.style.scrollMarginTop=headH()+(headH()?8:0)+'px';el.scrollIntoView({block:'start'})}
 async function pinChange(change){
-  commit();const at=doc?visiblePage():0,was=pinH;change();
-  if(!doc||pinH===was)return;
+  commit();const at=doc?visiblePage():0,was=headH();change();
+  if(!doc||headH()===was)return;
   current=at;await build();
   if($('view').value==='scroll')showTop(at);
 }
 function closePanels(){$('panel').hidden=true;$('roles').setAttribute('aria-pressed',false);closeExtract();closeRotate()}
 $('pinbtn').onclick=()=>pinChange(()=>{pinOn=!pinOn;pinHidden=false;try{localStorage.setItem('pinmenu',pinOn?'1':'0')}catch(e){}setMenu(pinOn)});
 $('menubtn').onclick=()=>{commit();document.querySelector('header').classList.remove('showopt');
-  if(pinOn&&document.body.classList.contains('mini')){
+  if(pinOn){
     if(!$('panel').hidden||!$('xpanel').hidden||!$('rpanel').hidden)return closePanels();
     return pinChange(()=>{pinHidden=!pinHidden;setMenu(!pinHidden)});
   }
@@ -568,7 +571,11 @@ const GROUPS=[['書く',['move','text','pen','marker','white','note','erase','un
   ['台本',['roles','extract']],['ファイル',['open','save','saveas','backupbtn']]];
 const ITEMS=GROUPS.flatMap(g=>g[1]);
 const groupOf=k=>GROUPS.findIndex(g=>g[1].includes(k));
-const byGroup=l=>[...l].sort((a,b)=>groupOf(a)-groupOf(b)); // 同じジャンルの中の順番はそのまま
+// ジャンルを出す順番（並び替えできる）
+let genreOrder=GROUPS.map((g,i)=>i);
+const setGenres=names=>{genreOrder=[...new Set([...names.map(n=>GROUPS.findIndex(g=>g[0]===n)).filter(i=>i>=0),...GROUPS.map((g,i)=>i)])]};
+try{const v=JSON.parse(localStorage.getItem('genreorder'));if(Array.isArray(v))setGenres(v)}catch(e){}
+const byGroup=l=>[...l].sort((a,b)=>genreOrder.indexOf(groupOf(a))-genreOrder.indexOf(groupOf(b))); // 同じジャンルの中の順番はそのまま
 const DEFAULT_BAR=['move','text','pen','marker','white','note','erase','undo','redo','pagesbtn','lockbtn','save'];
 const itemEl=k=>document.querySelector('[data-tool="'+k+'"]')||$(k);
 const itemName=k=>itemEl(k).querySelector('span').textContent.replace('上書き','保存').replace('ロック中','ロック');
@@ -595,7 +602,7 @@ function arrange(){
   const bar=$('bar'),gap=bar.querySelector('.gap'),menu=$('menu');
   for(const k of barItems)bar.insertBefore(itemEl(k),gap);
   const old=[...menu.querySelectorAll('.mgroup')];
-  GROUPS.forEach(([name],g)=>{const keys=menuItems.filter(k=>groupOf(k)===g);if(!keys.length)return;
+  genreOrder.forEach(g=>{const name=GROUPS[g][0],keys=menuItems.filter(k=>groupOf(k)===g);if(!keys.length)return;
     const box=document.createElement('div'),head=document.createElement('b'),row=document.createElement('div');box.className='mgroup';box.setAttribute('role','group');box.setAttribute('aria-label',name);head.textContent=name;
     row.append(...keys.map(itemEl));box.append(head,row);menu.insertBefore(box,$('custom'))});
   for(const k of offItems)menu.insertBefore(itemEl(k),$('custom'));
@@ -611,6 +618,19 @@ $('custom').onclick=()=>{
   const render=()=>{
     const title=document.createElement('p');title.textContent='置き場所はチェックで選び、順番は ≡ を指で引いて変えます。メニューの中はジャンルごとにまとまります。';
     const list=document.createElement('div');list.className='list';
+    const gh=document.createElement('h4');gh.textContent='メニューのジャンルの順番';
+    const genres=document.createElement('div');genres.className='gzone';
+    for(const g of genreOrder){
+      const row=document.createElement('div'),label=document.createElement('span'),grip=document.createElement('button'),name=GROUPS[g][0];row.className='item';row.dataset.genre=name;
+      const names=document.createElement('small');names.textContent=GROUPS[g][1].filter(k=>menuItems.includes(k)).map(itemName).join('・')||'（メニューには出ていません）';label.append(name,names);
+      grip.className='drag';grip.textContent='≡';grip.setAttribute('aria-label',name+'のジャンルを移動（上下の矢印キーでも動かせます）');
+      grip.onpointerdown=e=>{if(e.button)return;e.preventDefault();drag(list,row,e,'.gzone',saveGenres)};
+      grip.onkeydown=e=>{const d=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;if(!d)return;e.preventDefault();
+        const next=d<0?row.previousElementSibling:row.nextElementSibling;if(!next)return;d<0?next.before(row):next.after(row);
+        saveGenres();card.querySelector('[data-genre="'+name+'"] .drag')?.focus()};
+      row.append(label,grip);genres.append(row);
+    }
+    list.append(gh,genres);
     for(const[zone,heading,keys]of[['bar','ツールバー',barItems],['menu','メニュー',menuItems],['off','非表示',offItems]]){
       const h=document.createElement('h4');h.textContent=heading;
       const area=document.createElement('div');area.className='zone';area.dataset.zone=zone;
@@ -637,7 +657,7 @@ $('custom').onclick=()=>{
       list.append(h,area);
     }
     const reset=document.createElement('button'),ok=document.createElement('button');
-    reset.textContent='最初の配置に戻す';reset.onclick=()=>set(DEFAULT_BAR,ITEMS.filter(k=>!DEFAULT_BAR.includes(k)),[]);ok.textContent='完了';ok.className='primary';ok.onclick=()=>box.remove();
+    reset.textContent='最初の配置に戻す';reset.onclick=()=>(setGenres(GROUPS.map(g=>g[0])),storeGenres(),set)(DEFAULT_BAR,ITEMS.filter(k=>!DEFAULT_BAR.includes(k)),[]);ok.textContent='完了';ok.className='primary';ok.onclick=()=>box.remove();
     const sort=document.createElement('button');sort.textContent='ジャンル順に並べる';sort.onclick=()=>set(byGroup(barItems),menuItems,offItems);
     const top=card.querySelector('.list')?.scrollTop||0;card.replaceChildren(title,list,sort,reset,ok);list.scrollTop=top;
   };
@@ -647,19 +667,21 @@ $('custom').onclick=()=>{
   // 画面の並びを、そのまま配置にする
   const save=()=>set(...['bar','menu','off'].map(z=>[...card.querySelectorAll('.zone[data-zone='+z+'] .item')].map(r=>r.dataset.item)));
   // 引いている道具を、指の位置に合わせて差しこむ。端に寄せると一覧が流れる
-  function drag(list,row,e){
+  function drag(list,row,e,where='.zone',done=save){
     let y=e.clientY;row.classList.add('dragging');
     const put=()=>{
-      const zones=[...list.querySelectorAll('.zone')],tops=zones.map(z=>z.previousElementSibling.getBoundingClientRect().top);
+      const zones=[...list.querySelectorAll(where)],tops=zones.map(z=>z.previousElementSibling.getBoundingClientRect().top);
       let z=zones[0];zones.forEach((q,i)=>{if(y>=tops[i])z=q});
       const after=[...z.children].filter(r=>r!==row).find(r=>{const b=r.getBoundingClientRect();return y<b.top+b.height/2});
       if(after){if(row.nextElementSibling!==after)after.before(row)}else if(z.lastElementChild!==row)z.append(row);
     };
     const timer=setInterval(()=>{const b=list.getBoundingClientRect(),d=y<b.top+44?-12:y>b.bottom-44?12:0;if(d){list.scrollTop+=d;put()}},30);
     const id=e.pointerId,move=m=>{if(m.pointerId===id){y=m.clientY;put()}};
-    const up=u=>{if(u.pointerId!==id)return;clearInterval(timer);for(const[t,f]of[['pointermove',move],['pointerup',up],['pointercancel',up]])removeEventListener(t,f);save()};
+    const up=u=>{if(u.pointerId!==id)return;clearInterval(timer);for(const[t,f]of[['pointermove',move],['pointerup',up],['pointercancel',up]])removeEventListener(t,f);done()};
     for(const[t,f]of[['pointermove',move],['pointerup',up],['pointercancel',up]])addEventListener(t,f);
   }
+  const storeGenres=()=>{try{localStorage.setItem('genreorder',JSON.stringify(genreOrder.map(g=>GROUPS[g][0])))}catch(e){}};
+  const saveGenres=()=>{setGenres([...card.querySelectorAll('.gzone .item')].map(r=>r.dataset.genre));storeGenres();set(barItems,menuItems,offItems)};
   const set=(l,m,off)=>{barItems=[...l];menuItems=[...m];offItems=[...off];tidyMenu();try{localStorage.setItem('toolbar',JSON.stringify(barItems));localStorage.setItem('menuorder',JSON.stringify(menuItems));localStorage.setItem('hiddenitems',JSON.stringify(offItems))}catch(e){}arrange();render()};
   render();box.append(card);document.body.append(box);
 };
@@ -868,7 +890,7 @@ async function switchTo(id){
     detectNumbers(d).then(o=>{if(d===doc&&o!==null){numAuto=o;relabel()}}).catch(()=>{});
     $('empty').hidden=true;$('save').disabled=$('saveas').disabled=false;undoButtons();$('marksbtn').disabled=false;labelSave();
     setTool(tool);renderTabs();saveList();
-    if($('view').value==='scroll')pages[current]?.el.scrollIntoView({block:'start'});
+    if($('view').value==='scroll')showTop(current);
     stale=!st;ready=true;
   }catch(e){say('このPDFは開けませんでした。');ready=!!doc}
   busy=false;
@@ -974,7 +996,7 @@ async function build(fresh){
 
   for(let n=1;n<=d.numPages;n++){
     const page=await d.getPage(n),rot=old[n-1]?.rot||0,rotation=(page.rotate+rot)%360,base=page.getViewport({scale:1,rotation});
-    const fit=book?Math.min(wide/(twoUp()?2:1)/base.width,tall/base.height):Math.min(isFull()?4:1.5,wide/base.width);
+    const fit=book?Math.min(wide/(twoUp()&&!isWide(base)?2:1)/base.width,tall/base.height):Math.min(isFull()?4:1.5,wide/base.width);
     const s=fit*zoom,vp=page.getViewport({scale:s,rotation}),r=Math.min(devicePixelRatio||1,2);
     const el=document.createElement('div');el.className='page';el.style.width=vp.width+'px';el.style.height=vp.height+'px';
     if(g!==gen)return;
@@ -1016,6 +1038,7 @@ let current=0,filter=null; // いま開いているページ（0始まり）
 const isStrip=()=>['hrtl','hltr'].includes($('view').value); // 横スクロール
 const dirOf=()=>['rtl','hrtl'].includes($('view').value)?'rtl':'ltr'; // 読み進める向き
 const twoUp=()=>!isStrip()&&innerWidth>=700&&innerWidth>innerHeight;
+const isWide=v=>v.width>v.height; // 横長のページは、見開きにせず1ページずつ表示する
 function layout(){
   const mode=$('view').value,box=$('pages'),book=mode!=='scroll';
   pages.forEach((p,i)=>p.el.dataset.n=pageNum(i));
@@ -1023,13 +1046,13 @@ function layout(){
   $('filterbar').hidden=!filter;box.classList.toggle('filtered',!!filter);
   if(filter)$('filterinfo').textContent='抜き出し表示中：'+filter.length+'枚';
   const fromBook=box.classList.contains('book');
-  box.classList.toggle('book',book);box.classList.toggle('strip',isStrip());box.dir=book?dirOf():'ltr';$('nav').hidden=!book||isTouch;$('coverbox').hidden=!book||isStrip();placeTurn();
+  box.classList.toggle('book',book);box.classList.toggle('strip',isStrip());box.dir=book?dirOf():'ltr';$('nav').hidden=!book||isTouch;$('coverbox').hidden=!book||isStrip()||pages.every(p=>p.w>p.h);placeTurn();
   if(!book){box.replaceChildren(...list.map(p=>p.el));
-    if(fromBook&&current>0)pages[current]?.el.scrollIntoView({block:'start'}); // 開いていたページのまま、縦スクロールに切り替える
+    if(fromBook&&current>0)showTop(current); // 開いていたページのまま、縦スクロールに切り替える
     refreshVisible();return}
   box.style.setProperty('--h',(isFull()?innerHeight-headH():Math.max(240,innerHeight-headH()-80))+'px');
   const groups=[],two=twoUp();
-  for(let i=0;i<list.length;){const n=two&&!(list[i]===pages[0]&&$('cover').checked)?2:1;groups.push(list.slice(i,i+n));i+=n}
+  for(let i=0;i<list.length;){const a=list[i],b=list[i+1],n=two&&b&&!(a===pages[0]&&$('cover').checked)&&!isWide({width:a.w,height:a.h})&&!isWide({width:b.w,height:b.h})?2:1;groups.push(list.slice(i,i+n));i+=n}
   box.replaceChildren(...groups.map(g=>{const d=document.createElement('div');d.className='spread';d.dir=dirOf();d.nums=g.map(p=>pages.indexOf(p));d.append(...g.map(p=>p.el));return d}));
   $('left').textContent=dirOf()==='rtl'?'◀ 次へ':'◀ 前へ';$('right').textContent=dirOf()==='rtl'?'前へ ▶':'次へ ▶';
   show(spreadOf(current),'instant');
@@ -1069,7 +1092,7 @@ let foldList=null; // 折ったページだけを表示しているときの、�
 const viewingFolds=()=>!!filter&&filter===foldList;
 function foldBar(){const n=doc?folded().length:0,on=viewingFolds();$('foldbar').hidden=!doc||(!n&&!on);
   $('foldview').textContent=on?'全ページに戻る':n+'ページを表示';$('foldgo').hidden=$('foldclear').hidden=!n}
-function leaveFolds(){const i=visiblePage();filter=null;current=i;layout();if($('view').value==='scroll')pages[i]?.el.scrollIntoView({block:'start'})}
+function leaveFolds(){const i=visiblePage();filter=null;current=i;layout();if($('view').value==='scroll')showTop(i)}
 $('foldview').onclick=()=>{commit();if(viewingFolds())return leaveFolds();const t=folded();if(!t.length)return;
   closeExtract();filter=foldList=t;current=t[0];layout();scrollTo({top:0})};
 $('foldgo').onclick=async()=>{commit();const t=folded();if(!t.length)return;$('foldgo').disabled=true;await exportPdf(t,'折り目');$('foldgo').disabled=false};
@@ -2481,6 +2504,7 @@ $('backupbtn').onclick=()=>{
 };
 addEventListener('beforeunload',e=>{if(locked||(dirty&&!storeOk))e.preventDefault()});
 try{if(localStorage.getItem('lock')==='1')setLock(true)}catch(e){}
+setMenu(false); // 固定していれば、開いた時からメニューを出す
 arrange();
 var restored=window.pdfjsLib&&window.PDFLib?restore():null;
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
