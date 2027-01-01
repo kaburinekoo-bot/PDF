@@ -1963,6 +1963,10 @@ async function findMarks(lines,names){
   // 長い役名を先に照合する（「太郎の母」と「太郎」を区別する）
   const order=names.map((n,i)=>({i,key:clean(n)})).filter(o=>o.key).sort((a,b)=>b.key.length-a.key.length);
   const startAt=(l,k)=>{const b=l.boxes[k];return(l.tate?b.y:b.x)-b.w/2};
+  // 「クロノ・ハイジ」のように並んだ話し手は、1人ずつの名前でも照合する
+  const JOIN='・･·•&＆/／、,，=＝',one=`[^ 「『（(。！？!?…${JOIN}]{1,12}`;
+  const BEFORE=new RegExp(`(?:${one} ?[${JOIN}] ?)+$`),AFTER=new RegExp(`^(?: ?[${JOIN}] ?${one})+`);
+  const compound=(a,b)=>a.length>b.length&&a.split(new RegExp(`[${JOIN}]`)).includes(b);
   const columns=[];
   for(const l of lines.flat())for(const m of l.text.matchAll(/(?<=^| )[^ 「『]{1,12}(?= *(?:\([^)]{0,10}\) *|[MN] *)?[「『])/g))columns.push(startAt(l,m.index));
   // 同じ位置に2回以上あれば、役名の欄とみなす
@@ -1974,20 +1978,25 @@ async function findMarks(lines,names){
       const used=[];
       for(const{i,key}of order){
         for(let at=flat.indexOf(key);at>=0;at=flat.indexOf(key,at+1)){
-          const s=idx[at];let e=idx[at+key.length-1];const after=text[e+1];
+          const s=idx[at];let e=idx[at+key.length-1];
+          // s0 は話し手の並びの先頭、rest は並びより後ろの文字
+          const s0=s-(text.slice(0,s).match(BEFORE)?.[0].length||0),rest=text.slice(e+1+(text.slice(e+1).match(AFTER)?.[0].length||0)),after=text[e+1];
           // 行や段の先頭にある、または直後が「 のものを役名とみなす
-          const head=starts.some(st=>s>=st&&LEAD.test(text.slice(st,s))&&text.slice(st,s).match(LEAD)[0].length===s-st);
+          const head=starts.some(st=>s0>=st&&LEAD.test(text.slice(st,s0))&&text.slice(st,s0).match(LEAD)[0].length===s0-st);
           const ends=after===undefined||/[\s「『:(・&、,…―—】\]>〉》=]/.test(after)||/^[MNO](?![a-zA-Z])/.test(text.slice(e+1));
           // 役名と「の間に（M）（声）Nなどがあっても、役名とみなす
-          const quoted=/^ *(\([^)]{0,10}\)? *|[MNO](?![a-zA-Z]) *)?\)? *[「『]/.test(text.slice(e+1))&&(s===0||text[s-1]===' ');
+          const quoted=/^ *(\([^)]{0,10}\)? *|[MNO](?![a-zA-Z]) *)?\)? *[「『]/.test(rest)&&(s0===0||text[s0-1]===' ');
           // 役名だけでセリフが次の行にある場合は、役名の欄の位置で見分ける
-          const column=ends&&(s===0||text[s-1]===' ')&&inColumn(startAt(line,s),boxes[s].size);
-          if(!anywhere&&!(quoted||(head&&ends)||column))continue;
-          if(used.some(([a,b])=>s<=b&&e>=a))continue;
+          const column=ends&&(s0===0||text[s0-1]===' ')&&inColumn(startAt(line,s0),boxes[s0].size);
+          // 読点は、ト書きの「アカネ、クロノ、…」を拾わないように、直後にセリフがある時だけ並びとみなす
+          const comma=/[、,]/.test(text.slice(s0,s));
+          if(!anywhere&&!(quoted||(!comma&&((head&&ends)||column))))continue;
+          // 並んだ名前そのものを役にしていても、その中の1人には別に付ける
+          if(used.some(([a,b,k])=>s<=b&&e>=a&&!compound(k,key)))continue;
           // 役名に続く（M）などもまとめて塗る
           const tail=text.slice(e+1).match(/^ *(\([^)]{0,10}\)|[MN](?![a-zA-Z]))/);
           if(tail&&(!anywhere||/[MN]/.test(tail[1])))e+=tail[0].length;
-          used.push([s,e]);count[i]++;
+          used.push([s,e,key]);count[i]++;
           const a=boxes[s],b=boxes[e],dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy),tate=lines[pi][0].tate;
           const ux=L?dx/L:tate?0:1,uy=L?dy/L:tate?1:0,w=a.size*1.15;
           // 線の端の丸みの分だけ内側にする
